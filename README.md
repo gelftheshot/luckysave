@@ -1,5 +1,3 @@
-<!-- Team: fill {{VIDEO_URL}}, {{DEPOSIT_TX}}, {{DRAW_TX}}, {{WITHDRAW_TX}} and {{TESTERS}} with real values (or delete the line), then delete this comment. Checked 28 Nov 22:11 EAT: the Fair Grants upgrade is live on devnet (program data 545,496 bytes, byte-identical to target/deploy/luckysave.so) and `node scripts/check-cheats.mjs` gets all six attacks refused. Re-checked 22:44 EAT: still 0 grant draws on devnet, and `.github/workflows/crank.yml` was not on main (the featured circle's draw was an hour overdue), so the "No wallet" list and the draw section below now only claim what is true without them. Before judging: seed a grant draw (`node scripts/seed-fair.mjs`), commit crank.yml and start it once with "Run workflow", and point a pinger at /api/crank and /api/fair/crank (docs/OPERATIONS.md, sections 5 and 7). After the next Vercel deploy, check that /grants and /try-to-cheat load signed out. -->
-
 # LuckySave
 
 **Prize-linked savings on Solana: sign in with Google, save digital dollars, and one saver wins each draw's prize, in draws anyone can verify. Your deposit is never used for prizes.**
@@ -29,7 +27,7 @@
 - **[Try to cheat](https://luckysave-lovat.vercel.app/try-to-cheat):** six real attacks against the live program, each refused with the program's own error ([below](#try-to-cheat)).
 - **Live numbers:** savers, circles, draws, dollars saved and prizes paid, read from the chain, and a public feed of recent deposits, draws and prizes. Each transaction shows a green **Confirmed** badge that opens it on Solana Explorer.
 - **Draws:** `/live` for the next one, `/winners` for recent wins, and **Verify this draw** on any of them. If a draw is due when you open `/live`, the page runs it while you watch; the site's server pays the network fees.
-- **[Fair Grants](#pillar-2-fair-grants):** `/grants` explains the flow and lists the grant draws on devnet, each with its applicants, its locked list hash, the payments and **Verify**. Posting a draw takes a Phantom wallet, so there may be none open when you look.
+- **[Fair Grants](#pillar-2-fair-grants):** `/grants` lists the grant draws on devnet. ["Study grants (demo)"](https://luckysave-lovat.vercel.app/grants/5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea) is finished: 10 applicants, the locked list hash, 3 recipients paid, and **Verify** plus a **Tamper test**. ["Builder grants"](https://luckysave-lovat.vercel.app/grants/38LfxdUCbhLCgPrG8DzsiyvVhX478AeGo4BUwmLwGsLn) is open until Sunday 29 Nov, 14:03 UTC: apply with Google, no wallet needed.
 
 ## Why it matters
 
@@ -129,11 +127,11 @@ Not independently audited. Google savers' keys are managed by Pollar in its Test
 |---|---|
 | The program is deployed, and the featured circle is live with a draw due every 10 minutes | Lending yield (for example Kamino Lend) routed into the prize pot |
 | 80+ program tests (Rust unit tests and LiteSVM, both pillars) and 300+ app tests (Vitest) pass | A VRF (MagicBlock or ORAO) instead of slot hashes |
-| A Google deposit: {{DEPOSIT_TX}} | An independent audit, and an upgrade key behind a multisig |
-| A draw with a sponsor prize, verified in the browser: {{DRAW_TX}} | Legal review and licensing before any real-money pilot |
-| A withdrawal to the saver's own account: {{WITHDRAW_TX}} | A way to return deposit-box money from a circle that stays full |
-| {{TESTERS}} people tried it at the Addis Ababa build station | Rate limits shared across server instances |
-| Six attacks refused by the live program, on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat) | A Merkle-root applicant list, for city-size grant draws |
+| A deposit through a per-saver deposit box, the route Google deposits take (here a demo wallet paid the box): [`sweep_deposit`](https://explorer.solana.com/tx/9HLWbBAi5sCq9YgYKKLnxFoJ6v8hGL8hdiFjwx5irLHqgkZW9aMNZAXM29GDd5rH1SmAuYTUWCobiFN9pYFVn2Z?cluster=devnet) | An independent audit, and an upgrade key behind a multisig |
+| A draw with a named sponsor prize, [verified in the browser](https://luckysave-lovat.vercel.app/c/6853354726502551537/draws/1): [`draw`](https://explorer.solana.com/tx/2YfC8QXLoDncsJxphwtpAr9XMwAV71ausS3bFeJa6Jpf7sdwxAX1vrwVE4u8z4pS98jinxqWarNbuwLn66zhMvob?cluster=devnet) | Legal review and licensing before any real-money pilot |
+| A withdrawal to the saver's own account: [`withdraw`](https://explorer.solana.com/tx/3NnJ53RCwscPB8q6zu8GDXNzhesAbco1jszT4qSxESFd9Yy2Zoa9A5iRYCds619Nro9rHgJT1pVNXthTZtMKkAav?cluster=devnet) | A way to return deposit-box money from a circle that stays full |
+| A Fair Grants draw run end to end: 10 applicants, list [locked](https://explorer.solana.com/tx/3YadfBCKD8HmNvoJpNzuDCh8me4CsFL1tGAszNn86J8PgE7amU3UxsmXopb18dYMVMPfTLUrZVZguMVZbMdv5DDt?cluster=devnet), recipients [picked](https://explorer.solana.com/tx/2N6zn7FCM8QyEUE8LGjqFDsvs5sYuq9PVaJf1HqzSjP2JGt2PVFPux7jmWQU3KSUxuG4MnC6RjZmxot8qoDvJy6K?cluster=devnet) and [paid](https://explorer.solana.com/tx/EuNuWY85Dats2sMbBwr4zeTNEKHR5RYxGQiqYhGeHcRiJ8B3HWXiGjXbhcborx8YngLyTzSVvx7tXXCPV5xvW8f?cluster=devnet), [verified in the browser](https://luckysave-lovat.vercel.app/grants/5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea) | Rate limits shared across server instances |
+| Six attacks refused by the live program, on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat). Every transaction above is listed in [`docs/PROOF.md`](docs/PROOF.md) | A Merkle-root applicant list, for city-size grant draws |
 
 ## FAQ
 

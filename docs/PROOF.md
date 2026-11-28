@@ -10,7 +10,7 @@ has no value.
 > It is the program's upgrade authority and the featured circle's creator. The relayer is the site's server key.
 > Today's winners on `/winners` are these demo wallets.
 
-## README placeholders
+## The links used in the README
 
 | Placeholder | Signature | What it is |
 |---|---|---|
@@ -18,7 +18,7 @@ has no value.
 | `{{DRAW_TX}}` | [`5UGa3kH161k7Vp4XNcLweo4nAKbd8jq2qbwa2na5YpFi8Q7CPqouDqPQRiMXAaH5JatWkZnqYMywMobxbaGu9YC7`](https://explorer.solana.com/tx/5UGa3kH161k7Vp4XNcLweo4nAKbd8jq2qbwa2na5YpFi8Q7CPqouDqPQRiMXAaH5JatWkZnqYMywMobxbaGu9YC7?cluster=devnet) | The `draw` that picked the winner of LuckySave Global's draw #1: demo-1 won the $5 prize. Verified at [/draws/1](https://luckysave-lovat.vercel.app/draws/1) |
 | `{{WITHDRAW_TX}}` | [`3NnJ53RCwscPB8q6zu8GDXNzhesAbco1jszT4qSxESFd9Yy2Zoa9A5iRYCds619Nro9rHgJT1pVNXthTZtMKkAav`](https://explorer.solana.com/tx/3NnJ53RCwscPB8q6zu8GDXNzhesAbco1jszT4qSxESFd9Yy2Zoa9A5iRYCds619Nro9rHgJT1pVNXthTZtMKkAav?cluster=devnet) | demo-1 withdraws $1 from LuckySave Global to its own token account (`withdraw`, signed by demo-1) |
 
-Two things to know before pasting them:
+How the README uses them (the placeholders are filled):
 
 - **`{{DEPOSIT_TX}}` is not a Google deposit.** The README row says "A Google deposit". This sweep is the same on-chain
   step a Google deposit ends with (deposit box, then `sweep_deposit`). But demo-2 paid its box with a plain USDC
@@ -77,6 +77,38 @@ that a block producer could not influence the randomness.
 
 The page checks only confirm that the pages answer HTTP 200. They render in the browser, which runs the same
 `lib/verifyDraw.ts` when you press "Verify this draw".
+
+## Fair Grants on devnet (28 Nov, 20:03 to 20:06 UTC)
+
+Run with `app/scripts/seed-fair.mjs` against the upgraded program. The organizer is the builders' main wallet. The
+applicants are throwaway demo keypairs, and every entry is co-signed by the site's relayer, as the program requires.
+Nothing here involved a real person.
+
+**"Study grants (demo)": finished.** 3 grants of $2, 10 applicants, a 3-minute deadline.
+[Live page with Verify and Tamper test](https://luckysave-lovat.vercel.app/grants/5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea),
+draw `5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea`.
+
+| Step | Transaction |
+|---|---|
+| Create the draw and fund the vault with $6 (`create_fair_draw` + `fund_fair_draw`) | [`Y7RUm7FA…`](https://explorer.solana.com/tx/Y7RUm7FAidxAiw7m5ag9zB1MBrRFvYPk1d4KZsYxRDyVJPgkJEBFyFWDysLs3kZoqtbgJTEMAHxA2hwfn3Nwfx2?cluster=devnet) |
+| Applicants 1-4, 5-8 and 9-10 (`enter_fair_draw`, each co-signed by the relayer) | [`5JYeLRv1…`](https://explorer.solana.com/tx/5JYeLRv1aEASjMSVTvuAaKiUTCdfxQe1oBd43ZU7teMEVKnc1Fev84gK9z27S4gKnvQyAxQKfjDmmqCjxokFkyjr?cluster=devnet), [`sZdirR24…`](https://explorer.solana.com/tx/sZdirR24sFK8jpXcwaC1aytuyfe1u49KuX3iNXgdh6PcjFh4CSVWXBnmajjMemi6GhK7NRCXUcmeWfY8ShbJjCK?cluster=devnet), [`5JDwmKsu…`](https://explorer.solana.com/tx/5JDwmKsuNmXqfEfjGaLNSB2YNqBmH8HHtcESinGcPrpLbMFcYQKSe314GE9BXep9ZBtaYoUATM6Je9nv39Djpxfz?cluster=devnet) |
+| Lock the list at the deadline (`commit_fair_draw`) | [`3YadfBCK…`](https://explorer.solana.com/tx/3YadfBCKD8HmNvoJpNzuDCh8me4CsFL1tGAszNn86J8PgE7amU3UxsmXopb18dYMVMPfTLUrZVZguMVZbMdv5DDt?cluster=devnet) |
+| Pick 3 recipients from blocks 527,341,920 and 527,341,928 (`reveal_fair_draw`, no re-arm) | [`2N6zn7FC…`](https://explorer.solana.com/tx/2N6zn7FCM8QyEUE8LGjqFDsvs5sYuq9PVaJf1HqzSjP2JGt2PVFPux7jmWQU3KSUxuG4MnC6RjZmxot8qoDvJy6K?cluster=devnet) |
+| Pay applicants #9, #4 and #5 $2 each (`pay_fair_winner` ×3) | [`EuNuWY85…`](https://explorer.solana.com/tx/EuNuWY85Dats2sMbBwr4zeTNEKHR5RYxGQiqYhGeHcRiJ8B3HWXiGjXbhcborx8YngLyTzSVvx7tXXCPV5xvW8f?cluster=devnet) |
+
+**Verified.** The app's own `lib/verifyFair.ts`, the code behind the page's **Verify** button, was run on the account
+read from chain. Result: `ok`, complete, no problems. The recomputed list hash matches the locked one, and the
+recomputed picks [8, 3, 4] (0-based) match the stored recipients. Its `tamperTest`, which adds one made-up applicant
+after the lock, gets a different list hash, different picks [1, 10, 2], and the verdict "The applicant list does not
+match the fingerprint locked on chain: the list changed after the lock."
+
+**"Builder grants": open for judges.** 2 grants of $1, 3 demo applicants so far, applications close Sunday 29 Nov 2026,
+14:03:31 UTC. Anyone can apply with Google (no wallet) or Phantom:
+[live page](https://luckysave-lovat.vercel.app/grants/38LfxdUCbhLCgPrG8DzsiyvVhX478AeGo4BUwmLwGsLn),
+draw `38LfxdUCbhLCgPrG8DzsiyvVhX478AeGo4BUwmLwGsLn`,
+[create and fund](https://explorer.solana.com/tx/5KTdVFNRhMt6bQdPbWEmh6RHVnH5DhsSF6fHSRaTaT1YY2hhASohJ5JbNvfvrwJUjASTcQTLCCyzfQRnH13iaVmh?cluster=devnet),
+[3 demo applicants](https://explorer.solana.com/tx/1ybLNi1JiuEzhHGcD2JtSEXJRDT899UTTD5Pi9UswyCVWS79SJSfdEwxruHEj6Uw4mTz3HUvvzsQfBXxfYVkEBN?cluster=devnet).
+The scheduled crank (`.github/workflows/crank.yml`) locks, picks and pays it after the deadline.
 
 ## Every transaction, in order
 

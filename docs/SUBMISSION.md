@@ -1,17 +1,3 @@
-<!--
-TEAM NOTES (delete before publishing):
-- Fill {{VIDEO_URL}} here and in README.md.
-- Before submitting, make one $1 Google deposit on the live site and open the transaction in the success notice.
-  sweep_deposit means the deposit box worked. If it is credit_deposit (Pollar refused the box address and the
-  forwarding fallback ran), say so in the Pollar paragraph below.
-- The Fair Grants and Try to cheat paragraphs assume both are live. Checked 28 Nov 22:11 EAT: the program upgrade is
-  deployed on devnet (program data 545,496 bytes, byte-identical to target/deploy/luckysave.so) and
-  `node scripts/check-cheats.mjs` gets all six attacks refused. BUT devnet had no grant draw yet (0 FairDraw
-  accounts): seed one with `node scripts/seed-fair.mjs` (docs/OPERATIONS.md) so judges see a real draw on /grants.
-  After the next Vercel deploy, check that /grants and /try-to-cheat load signed out.
-- If you edit the description, recount it: it must stay at 300 words or fewer, and the one-liner at 120 characters.
--->
-
 # LuckySave: submission text
 
 **Project name:** LuckySave
