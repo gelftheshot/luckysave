@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { LEADER_GAP_SLOTS } from "@/lib/constants";
 import { formatUsd, shortAddress } from "@/lib/format";
+import { producerText, RANDOMNESS_LIMIT, ticketRangeLabel, VERIFY_SCOPE, verifySummary, type VerifyCheck } from "@/lib/guidance";
 import { useBlockProducers } from "@/lib/hooks";
 import type { DrawRecordView } from "@/lib/program";
 import { producerVerdict, verifyDraw, type DrawVerification } from "@/lib/verifyDraw";
 import { AddressLink, Button, Card, cx } from "./ui";
 
-function Check({ ok, yes = "matches on-chain record", no = "does not match" }: { ok: boolean | undefined; yes?: string; no?: string }) {
+function Check({ ok, yes = "matches the on-chain record", no = "does not match" }: { ok: boolean | undefined; yes?: string; no?: string }) {
   if (ok === undefined) return null;
   return (
     <span
@@ -26,10 +27,9 @@ function Hex({ children }: { children: ReactNode }) {
   return <code className="block break-all rounded-xl bg-paper px-3 py-2 font-mono text-xs leading-relaxed text-ink">{children}</code>;
 }
 
-function Step({ n, title, children, visible }: { n: number; title: string; children: ReactNode; visible: boolean }) {
-  if (!visible) return null;
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
-    <li className="animate-rise border-t border-line pt-5">
+    <li className="border-t border-line pt-5 first:border-t-0 first:pt-0">
       <div className="flex items-center gap-3">
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold text-white">{n}</span>
         <h3 className="font-semibold">{title}</h3>
@@ -67,29 +67,6 @@ function BlockInput(p: { label: "A" | "B"; slot: bigint; from: bigint; hashHex: 
   );
 }
 
-/** Plain words on who contributed the randomness, as far as the record and the leader schedule show. */
-function WhoContributed({ verdict }: { verdict: ReturnType<typeof producerVerdict> }) {
-  const text = {
-    different: "Two different block producers contributed randomness to this draw.",
-    "same-producer":
-      "Both blocks came from the same producer this time. That happens when one validator is scheduled for both slots.",
-    "same-block": "No block was made in the 8 slots after the target, so blocks A and B are the same block this time.",
-    unknown:
-      "Each block producer makes 4 blocks in a row, so blocks 8 slots apart normally come from two different producers.",
-  }[verdict];
-  return (
-    <p
-      className={cx(
-        "rounded-2xl px-4 py-3",
-        verdict === "different" ? "bg-brand-soft font-medium text-brand-deep" : "bg-paper text-ink",
-      )}
-    >
-      {verdict === "different" && "✓ "}
-      {text}
-    </p>
-  );
-}
-
 function verify(draw: DrawRecordView): DrawVerification {
   return verifyDraw({
     slotHashA: draw.slotHashA,
@@ -108,28 +85,73 @@ function verify(draw: DrawRecordView): DrawVerification {
   });
 }
 
-/** Runs the SPEC verification algorithm in the browser on the DrawRecord and shows every step. */
+function CheckList({ checks }: { checks: VerifyCheck[] }) {
+  return (
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label="Checks">
+      {checks.map((c) => (
+        <li
+          key={c.id}
+          className={cx(
+            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold",
+            c.ok ? "bg-white text-brand-deep" : "bg-white text-danger",
+          )}
+        >
+          <span aria-hidden>{c.ok ? "✓" : "✗"}</span>
+          {c.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The verdict, right under the button: what matched, and what a matching calculation does not prove. */
+function Verdict({ draw, result }: { draw: DrawRecordView; result: DrawVerification }) {
+  const summary = verifySummary(result);
+  if (!summary.ok) {
+    return (
+      <div className="rounded-2xl border border-danger/25 bg-danger-soft px-4 py-4 text-danger">
+        <p className="text-lg font-semibold">✗ Verification failed</p>
+        <p className="mt-1 text-sm">The recomputed draw does not match the record stored on chain:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+          {result.problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+        <CheckList checks={summary.checks} />
+        <p className="mt-3 text-sm">
+          Compare it with the on-chain record yourself: <AddressLink address={draw.address} />
+        </p>
+      </div>
+    );
+  }
+  const winner = result.walk.winnerIndex;
+  return (
+    <div className="rounded-2xl border border-brand/20 bg-brand-soft px-4 py-4 text-brand-deep">
+      <p className="text-lg font-semibold">✓ Calculation verified</p>
+      <p className="mt-1 text-sm">The recorded weights, ticket and winner match the published rule.</p>
+      <CheckList checks={summary.checks} />
+      {winner !== null && result.ticket.computed !== null && (
+        <p className="mt-3 text-sm">
+          Ticket <span className="num font-semibold">#{result.ticket.computed.toLocaleString("en-US")}</span> of{" "}
+          <span className="num">{result.ticket.snapshotTotal.toLocaleString("en-US")}</span> belongs to saver #{winner} (
+          <span className="font-mono">{shortAddress(result.walk.rows[winner].owner, 5)}</span>), who won {formatUsd(draw.prize)}.
+        </p>
+      )}
+      <p className="mt-3 text-sm text-ink">{VERIFY_SCOPE}</p>
+    </div>
+  );
+}
+
+/** Runs the SPEC verification algorithm in the browser on the DrawRecord: a short verdict first, every step on request. */
 export function VerifyPanel({ draw }: { draw: DrawRecordView }) {
   const [result, setResult] = useState<DrawVerification | null>(null);
-  const [shown, setShown] = useState(0);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [runs, setRuns] = useState(0);
   // Who made blocks A and B, from the network's leader schedule (looked up once the check runs).
   const { data: known } = useBlockProducers(result ? draw : null);
 
-  useEffect(() => () => {
-    if (timer.current) clearInterval(timer.current);
-  }, []);
-
   function run() {
     setResult(verify(draw));
-    setShown(1);
-    if (timer.current) clearInterval(timer.current);
-    timer.current = setInterval(() => {
-      setShown((s) => {
-        if (s >= 5 && timer.current) clearInterval(timer.current);
-        return Math.min(s + 1, 5);
-      });
-    }, 650);
+    setRuns((n) => n + 1);
   }
 
   const total = result?.ticket.snapshotTotal ?? draw.snapshotTotal;
@@ -138,7 +160,7 @@ export function VerifyPanel({ draw }: { draw: DrawRecordView }) {
   return (
     <Card>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-xl font-semibold">Verify this draw</h2>
           <p className="mt-1 text-sm text-muted">
             Recompute the winner yourself from the public record. Nothing is sent anywhere: it all runs in your browser.
@@ -149,98 +171,100 @@ export function VerifyPanel({ draw }: { draw: DrawRecordView }) {
         </Button>
       </div>
 
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {result && (
+          <div key={runs} className="mt-5 animate-rise">
+            <Verdict draw={draw} result={result} />
+          </div>
+        )}
+      </div>
+
       {result && (
-        <ol className="mt-6 space-y-5">
-          <Step n={1} visible={shown >= 1} title="Collect the public inputs">
-            <p>
-              When the savings were frozen, the program picked target slot <b className="num">{draw.targetSlot.toString()}</b>. It
-              then read the hashes of two blocks that did not exist yet, from the network&apos;s own record of recent blocks:
+        <>
+          <div className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm">
+            <p className="font-semibold">Where the randomness came from</p>
+            <p className="mt-1">
+              The hashes of block {draw.hashSlotA.toString()} and block {draw.hashSlotB.toString()}, made after the savings
+              were frozen. {producerText(producerVerdict(result.slots, known))}
             </p>
-            <BlockInput label="A" slot={draw.hashSlotA} from={draw.targetSlot} hashHex={result.inputs.slotHashAHex} producer={known?.a} />
-            <BlockInput label="B" slot={draw.hashSlotB} from={slotBFrom} hashHex={result.inputs.slotHashBHex} producer={known?.b} />
-            <Check ok={result.slots.followRule} yes="both blocks are where the rule says" no="the block slots break the rule" />
-            <WhoContributed verdict={producerVerdict(result.slots, known)} />
-            <p>The pool address ({shortAddress(result.inputs.poolBase58, 6)}) as 32 bytes:</p>
-            <Hex>{result.inputs.poolHex}</Hex>
-            <p>
-              The round number {result.inputs.round} as 4 little-endian bytes: <code className="font-mono">{result.inputs.roundLeHex}</code>
-            </p>
-          </Step>
+            <p className="mt-1 text-muted">{RANDOMNESS_LIMIT}</p>
+          </div>
 
-          <Step n={2} visible={shown >= 2} title="Hash them together with SHA-256">
-            <p>sha256(hash A ‖ hash B ‖ pool ‖ round), 100 bytes in this order, gives the random value:</p>
-            <Hex>{result.random.computedHex}</Hex>
-            <Check ok={result.random.matches} />
-          </Step>
-
-          <Step n={3} visible={shown >= 3} title="Turn it into a ticket number">
-            <p>
-              The first 8 bytes <code className="font-mono">{result.ticket.firstEightHex}</code> read as a little-endian number:
-            </p>
-            <Hex>{result.ticket.r.toLocaleString("en-US")}</Hex>
-            <p>
-              Modulo the total weight frozen for this draw ({total.toLocaleString("en-US")} tickets, one per 0.000001 dollar held
-              since the previous draw), the winning ticket is:
-            </p>
-            <p className="num text-3xl font-semibold text-gold">#{result.ticket.computed?.toLocaleString("en-US") ?? "—"}</p>
-            <Check ok={result.ticket.matches} />
-          </Step>
-
-          <Step n={4} visible={shown >= 4} title="Find who holds that ticket">
-            <p>
-              Savers in pool order, each holding a range of tickets equal to their draw weight: the money they held since the
-              previous draw (&ldquo;counted&rdquo;). Money added later counts from the next draw, so a saver whose money is all
-              new holds no tickets this time.
-            </p>
-            <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line text-xs">
-              {result.walk.rows.map((row) => (
-                <li key={row.index} className={cx("px-3 py-2", row.isWinner && "bg-gold-soft font-semibold")}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono">
-                      #{row.index} {shortAddress(row.owner)}
-                    </span>
-                    <span className="num">counted: {formatUsd(row.balance)}</span>
-                  </div>
-                  <div className="num mt-0.5 break-all text-muted">
-                    {row.balance === BigInt(0) ? (
-                      "no tickets this draw (all of it was added after the previous draw)"
-                    ) : (
-                      <>
-                        tickets {row.rangeStart.toLocaleString("en-US")} – {(row.rangeEnd - BigInt(1)).toLocaleString("en-US")}
-                      </>
-                    )}
-                    {row.isWinner && <span className="ml-1 text-gold">← holds the winning ticket</span>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p>
-              Winner: saver #{result.walk.winnerIndex ?? "—"} ({result.walk.winner ? shortAddress(result.walk.winner, 6) : "none"})
-            </p>
-            <Check ok={result.walk.matchesIndex !== false && result.walk.matchesWinner !== false ? true : false} />
-          </Step>
-
-          <Step n={5} visible={shown >= 5} title={result.ok ? "Verified" : "Verification failed"}>
-            {result.ok ? (
-              <>
-                <p className="rounded-2xl bg-brand-soft px-4 py-3 font-medium text-brand-deep">
-                  Every step matches the record stored on chain. The winner follows from the frozen savings and two block hashes
-                  that did not exist when the savings were frozen. Nobody at LuckySave chose it.
+          <details className="group mt-4 rounded-2xl border border-line">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold marker:hidden">
+              <span>Show the math and public inputs</span>
+              <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+                ▾
+              </span>
+            </summary>
+            <ol className="space-y-5 border-t border-line px-4 py-5">
+              <Step n={1} title="Collect the public inputs">
+                <p>
+                  When the savings were frozen, the program picked target slot <b className="num">{draw.targetSlot.toString()}</b>.
+                  It then read the hashes of two blocks that did not exist yet, from the network&apos;s own record of recent
+                  blocks:
                 </p>
-                <p className="text-xs text-muted">
-                  What this cannot rule out: the producer of block B saw block A first, so it could try to skip or rework its
-                  block to sway the result. The planned upgrade, a verifiable random function (VRF), closes that gap.
+                <BlockInput label="A" slot={draw.hashSlotA} from={draw.targetSlot} hashHex={result.inputs.slotHashAHex} producer={known?.a} />
+                <BlockInput label="B" slot={draw.hashSlotB} from={slotBFrom} hashHex={result.inputs.slotHashBHex} producer={known?.b} />
+                <Check ok={result.slots.followRule} yes="both blocks are where the rule says" no="the block slots break the rule" />
+                <p>The pool address ({shortAddress(result.inputs.poolBase58, 6)}) as 32 bytes:</p>
+                <Hex>{result.inputs.poolHex}</Hex>
+                <p>
+                  The round number {result.inputs.round} as 4 little-endian bytes:{" "}
+                  <code className="font-mono">{result.inputs.roundLeHex}</code>
                 </p>
-              </>
-            ) : (
-              <ul className="list-disc space-y-1 rounded-2xl bg-danger-soft px-8 py-3 text-danger">
-                {result.problems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            )}
-          </Step>
-        </ol>
+              </Step>
+
+              <Step n={2} title="Hash them together with SHA-256">
+                <p>sha256(hash A ‖ hash B ‖ pool ‖ round), 100 bytes in this order, gives the random value:</p>
+                <Hex>{result.random.computedHex}</Hex>
+                <Check ok={result.random.matches} />
+              </Step>
+
+              <Step n={3} title="Turn it into a ticket number">
+                <p>
+                  The first 8 bytes <code className="font-mono">{result.ticket.firstEightHex}</code> read as a little-endian
+                  number:
+                </p>
+                <Hex>{result.ticket.r.toLocaleString("en-US")}</Hex>
+                <p>
+                  Modulo the total weight frozen for this draw ({total.toLocaleString("en-US")} tickets, one per 0.000001 dollar
+                  held since the previous draw), the winning ticket is:
+                </p>
+                <p className="num text-3xl font-semibold text-gold">#{result.ticket.computed?.toLocaleString("en-US") ?? "—"}</p>
+                <Check ok={result.ticket.matches} />
+              </Step>
+
+              <Step n={4} title="Find who holds that ticket">
+                <p>
+                  Savers in pool order, each holding a range of tickets equal to their draw weight: the money they held since
+                  the previous draw (&ldquo;counted&rdquo;). Money added later counts from the next draw, so a saver whose money
+                  is all new holds no tickets this time.
+                </p>
+                <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line text-xs">
+                  {result.walk.rows.map((row) => (
+                    <li key={row.index} className={cx("px-3 py-2", row.isWinner && "bg-gold-soft font-semibold")}>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                        <span className="font-mono">
+                          #{row.index} {shortAddress(row.owner)}
+                        </span>
+                        <span className="num">counted: {formatUsd(row.balance)}</span>
+                      </div>
+                      <div className="num mt-0.5 break-words text-muted">
+                        {ticketRangeLabel(row)}
+                        {row.isWinner && <span className="ml-1 text-gold">← holds the winning ticket</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  Winner: saver #{result.walk.winnerIndex ?? "—"} ({result.walk.winner ? shortAddress(result.walk.winner, 6) : "none"})
+                </p>
+                <Check ok={result.walk.matchesIndex !== false && result.walk.matchesWinner !== false} />
+              </Step>
+            </ol>
+          </details>
+        </>
       )}
     </Card>
   );

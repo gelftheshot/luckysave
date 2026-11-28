@@ -35,22 +35,49 @@ export function getRelayer(): Keypair | null {
 }
 
 /**
- * Faucet wallet (optional); defaults to the relayer. Also funds the featured
- * circle's devnet sponsor prize. A separate key keeps faucet traffic away from
- * the relayer's SOL (fees for Google savers) and USDC (fallback deposits).
+ * Faucet wallet: FAUCET_SECRET_KEY when it is set and valid, otherwise the
+ * relayer (the default). It also funds the featured circle's devnet sponsor
+ * prize. A separate key keeps faucet traffic away from the relayer's SOL
+ * (fees for Google savers) and USDC (fallback deposits).
  */
 export function getFaucet(): Keypair | null {
   if (faucet === undefined) faucet = parseSecretKey(process.env.FAUCET_SECRET_KEY, "FAUCET_SECRET_KEY") ?? getRelayer();
   return faucet;
 }
 
+/** Whole lamports in `sol` SOL. */
+function lamports(sol: number): number {
+  return Math.round(sol * LAMPORTS_PER_SOL);
+}
+
 /**
  * SOL the relayer keeps for what only it can do: Google savers' withdrawals,
- * deposit-box sweeps and the featured circle's draws. Below it the server stops
- * paying for other circles' draws and deposit boxes and for fallback credit
- * receipts. The faucet stops earlier (see app/api/faucet).
+ * deposit-box sweeps and the featured circle's draws (about 0.02 SOL of
+ * DrawRecord rent each). Below it the server stops paying for other circles'
+ * draws and deposit boxes and for fallback credit receipts. A faucet that
+ * shares the relayer's key stops above it (see faucetFloors).
  */
-export const RELAYER_RESERVE_LAMPORTS = 0.5 * LAMPORTS_PER_SOL;
+export const RELAYER_RESERVE_LAMPORTS = lamports(0.3);
+
+export type FaucetFloors = {
+  /** Below this the faucet refuses every request. */
+  min: number;
+  /** Only above this does it add a SOL top-up for a Phantom wallet. */
+  topUps: number;
+};
+
+/**
+ * The faucet's SOL floors. When the faucet is the relayer (no separate
+ * FAUCET_SECRET_KEY), both sit above the relayer's reserve, so test dollars
+ * and SOL top-ups never eat into it: a grant costs about 0.002 SOL (the
+ * recipient's token account) and a top-up 0.05 SOL. A separate faucet key only
+ * keeps enough for its own grants.
+ */
+export function faucetFloors(sharedWithRelayer: boolean): FaucetFloors {
+  return sharedWithRelayer
+    ? { min: RELAYER_RESERVE_LAMPORTS + lamports(0.05), topUps: RELAYER_RESERVE_LAMPORTS + lamports(0.2) }
+    : { min: lamports(0.05), topUps: lamports(0.5) };
+}
 
 export const serverEnv = {
   /** Optional private RPC for the server; falls back to NEXT_PUBLIC_RPC_URL. */

@@ -7,15 +7,19 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(" ");
 }
 
-/** A rounded panel. A `bg-*` class in `className` replaces the white background; `flush` drops the padding. */
+/**
+ * A rounded panel. A `bg-*` class in `className` replaces the white background, a `p-*` class
+ * replaces the padding (which is tighter on the narrowest phones), and `flush` drops it.
+ */
 export function Card({ children, className, flush }: { children: ReactNode; className?: string; flush?: boolean }) {
   const customBg = /(^|\s)bg-/.test(className ?? "");
+  const customPadding = /(^|\s)p-/.test(className ?? "");
   return (
     <section
       className={cx(
-        "rounded-3xl border border-line shadow-sm",
+        "min-w-0 rounded-3xl border border-line shadow-sm",
         !customBg && "bg-card",
-        !flush && "p-5 sm:p-6",
+        !flush && !customPadding && "p-4 min-[400px]:p-5 sm:p-6",
         className,
       )}
     >
@@ -68,11 +72,13 @@ export function Skeleton({ className }: { className?: string }) {
   return <span className={cx("inline-block animate-pulse rounded-lg bg-line/70", className)} />;
 }
 
-export function Notice({ tone, children }: { tone: "success" | "error" | "info"; children: ReactNode }) {
+/** A short message. `pending` is money on its way that isn't done yet: neither a success nor an error. */
+export function Notice({ tone, children }: { tone: "success" | "error" | "info" | "pending"; children: ReactNode }) {
   const styles = {
     success: "border-brand/20 bg-brand-soft text-brand-deep",
     error: "border-danger/20 bg-danger-soft text-danger",
     info: "border-line bg-paper text-ink",
+    pending: "border-gold/25 bg-gold-soft text-ink",
   }[tone];
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cx("animate-rise rounded-2xl border px-4 py-3 text-sm", styles)}>

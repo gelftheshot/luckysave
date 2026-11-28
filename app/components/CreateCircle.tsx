@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useSaverActions, type ActionResult, type CreateCircleResult } from "@/lib/actions";
 import { checkCircleName, circlePath, describeInterval, INTERVAL_PRESETS } from "@/lib/circles";
 import { isMockMode } from "@/lib/config";
 import { MAX_NAME_LEN } from "@/lib/constants";
-import { PHANTOM_DEVNET_HINT } from "@/lib/errors";
+import { currentCopy, PHANTOM_DEVNET_HINT } from "@/lib/errors";
 import { formatUsd, parseUsd, shortAddress } from "@/lib/format";
 import { useAppConfig } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
@@ -24,7 +25,7 @@ function TestDollarsButton() {
       <Button
         type="button"
         variant="secondary"
-        className="min-h-10 self-start px-4 text-sm"
+        className="min-h-11 self-start px-4 text-sm"
         busy={busy}
         onClick={async () => {
           setBusy(true);
@@ -36,7 +37,7 @@ function TestDollarsButton() {
       </Button>
       {result && (
         <Notice tone={result.ok ? "success" : "error"}>
-          {result.message} {result.ok && <TxLink signature={result.signature} />}
+          {currentCopy(result.message)} {result.ok && <TxLink signature={result.signature} />}
         </Notice>
       )}
     </div>
@@ -61,22 +62,31 @@ function WalletStep() {
     );
   }
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm">
+    <div className="rounded-2xl border border-line bg-paper p-4">
+      <p className="font-semibold">Creating a circle requires Phantom. Google users can join supported circles.</p>
+      <p className="mt-1 text-sm text-muted">
         {session?.kind === "pollar"
-          ? "Creating a circle needs a wallet that signs, like Phantom. Sign out of Google first, then connect Phantom."
-          : "Creating a circle needs a wallet that signs. Connect Phantom to continue."}
+          ? "Google sign-in can save, but it can't sign the transaction that creates a circle. To create one, sign out of Google and connect Phantom."
+          : "Connect Phantom to sign the transaction that creates your circle."}
         {!isMockMode && ` Phantom must be on the test network: ${PHANTOM_DEVNET_HINT}.`}
       </p>
-      {session?.kind === "pollar" ? (
-        <Button variant="secondary" className="min-h-10 shrink-0 px-4 text-sm" onClick={signOut}>
-          Sign out of Google
-        </Button>
-      ) : (
-        <Button variant="secondary" className="min-h-10 shrink-0 px-4 text-sm" busy={connecting} onClick={connectPhantom}>
-          {phantomInstalled || isMockMode ? "Connect Phantom" : phantomViaApp ? "Open in Phantom" : "Get Phantom"}
-        </Button>
-      )}
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {session?.kind === "pollar" ? (
+          <Button variant="secondary" className="min-h-11 px-4 text-sm" onClick={signOut}>
+            Sign out of Google
+          </Button>
+        ) : (
+          <Button variant="secondary" className="min-h-11 px-4 text-sm" busy={connecting} onClick={connectPhantom}>
+            {phantomInstalled || isMockMode ? "Connect Phantom" : phantomViaApp ? "Open in Phantom" : "Get Phantom"}
+          </Button>
+        )}
+        <Link
+          href="/circles"
+          className="inline-flex min-h-11 items-center justify-center rounded-2xl px-4 text-sm font-semibold text-brand hover:bg-brand-soft"
+        >
+          Browse circles you can join with Google
+        </Link>
+      </div>
     </div>
   );
 }
@@ -200,7 +210,7 @@ export function CreateCircleForm() {
           </div>
           <p className={cx("mt-2 text-sm", prizeProblem ? "font-medium text-danger" : "text-muted")}>
             {prizeProblem ??
-              "Paid from your wallet into the prize pot. On devnet it is the sponsor's prize (it stands in for interest); it goes to the winner, not back to you."}
+              "Paid from your wallet into the prize pot, in test tokens. It stands in for the lending yield a real version would use, and it goes to the winner, not back to you."}
           </p>
         </div>
 
@@ -226,11 +236,11 @@ export function CreateCircleForm() {
             {busy ? "Creating your circle…" : "Create circle"}
           </Button>
           {result && !result.ok && (
-            <Notice tone="error">{result.message}</Notice>
+            <Notice tone="error">{currentCopy(result.message)}</Notice>
           )}
           {result?.ok && (
             <Notice tone="success">
-              {result.message} Opening it… <TxLink signature={result.signature} />
+              {currentCopy(result.message)} Opening it… <TxLink signature={result.signature} />
             </Notice>
           )}
         </div>

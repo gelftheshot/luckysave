@@ -5,7 +5,11 @@ import type { ReactNode } from "react";
 export async function generateMetadata({ params }: { params: Promise<{ poolId: string; round: string }> }): Promise<Metadata> {
   const { poolId, round } = await params;
   const valid = /^\d{1,10}$/.test(round) && Number(round) >= 1 && /^\d{1,20}$/.test(poolId);
-  return { title: valid ? `Draw #${Number(round)} · Circle #${poolId}` : "Draw not found" };
+  if (!valid) return { title: "Draw not found" };
+  return {
+    title: `Draw #${Number(round)} · Circle #${poolId}`,
+    description: `Draw #${Number(round)} of prize circle #${poolId} on Solana devnet: the prize, the winner, and a button that recomputes the winner in your browser.`,
+  };
 }
 
 export default function CircleDrawLayout({ children }: { children: ReactNode }) {

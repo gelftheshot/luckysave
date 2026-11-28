@@ -167,7 +167,7 @@ export function describeCircle(circle: Circle, poolId: bigint, nowSecs: number):
   const owner = circle.creator ? ` Circle #${poolId}, created by ${shortAddress(circle.creator)}.` : "";
   const unverified = circle.name && poolId !== config.poolId ? " Circle names are chosen by their creators." : "";
   return (
-    `${stats}. Prize-linked savings on Solana devnet: save test USDC, withdraw anytime, and one saver wins the prize ` +
+    `${stats}. Prize-linked savings on Solana devnet: save test USDC (withdraw while the circle is open), and one saver wins the prize ` +
     `at each draw. Deposits are never used for prizes. Minimum ${usdc(MIN_DEPOSIT_BASE)} USDC. ${countsFrom(pool)}${owner}${unverified}`
   );
 }
@@ -330,11 +330,11 @@ export async function joinPost(req: Request, deps: JoinDeps): Promise<Response> 
       connection.getLatestBlockhash("confirmed"),
     ]);
     if (held === null || held === BigInt(0)) {
-      return actionError(`You don't have test USDC yet. Get free test USDC at ${appUrl} first.`);
+      return actionError(`You don't have test USDC yet. Get test USDC at ${appUrl} first.`);
     }
     if (held < amount) {
       return actionError(
-        `You have ${usdc(held)} test USDC, less than ${usdc(amount)}. Save less, or get free test USDC at ${appUrl}.`,
+        `You have ${usdc(held)} test USDC, less than ${usdc(amount)}. Save less, or get test USDC at ${appUrl}.`,
       );
     }
     if (lamports < MIN_FEE_LAMPORTS) {
@@ -357,13 +357,13 @@ export async function joinPost(req: Request, deps: JoinDeps): Promise<Response> 
       label: "Saved",
       description:
         `${usdc(amount)} USDC is in the circle and stays yours. ${countsFrom(pool)} ` +
-        `See your chance to win or withdraw anytime at ${appUrl}.`,
+        `See your chance to win, or withdraw, at ${appUrl}.`,
     };
     const payload = await createPostResponse({
       fields: {
         type: "transaction",
         transaction,
-        message: `Save ${usdc(amount)} USDC in ${label}. Only you can withdraw it, anytime.`,
+        message: `Save ${usdc(amount)} USDC in ${label}. Only you can withdraw it.`,
         links: { next: { type: "inline", action: completed } },
       },
     });

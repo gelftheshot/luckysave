@@ -4,7 +4,8 @@ import { CreateCircleForm } from "@/components/CreateCircle";
 
 export const metadata: Metadata = {
   title: "Start a circle",
-  description: "Start a prize-linked savings circle for your family, friends or club.",
+  description:
+    "Start a prize-linked savings circle on Solana devnet for your family, friends or club, and invite them with one link. Creating a circle requires Phantom.",
 };
 
 export default function NewCirclePage() {
@@ -15,8 +16,9 @@ export default function NewCirclePage() {
       </Link>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Start a prize circle</h1>
       <p className="mt-2 text-muted">
-        A circle is a shared savings pot with its own prize. Everyone saves in dollars and can withdraw anytime, deposits
-        are never used for prizes, and one saver wins the prize at each draw.
+        A circle is a shared savings pot with its own prize. Savers withdraw while the circle is open (saving and
+        withdrawals pause during a draw), their deposits are never used for prizes, and one saver wins the prize at each
+        draw.
       </p>
       <div className="mt-8">
         <CreateCircleForm />

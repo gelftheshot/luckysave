@@ -11,15 +11,19 @@ export function Logo() {
       <span aria-hidden className="grid size-8 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
         L
       </span>
-      <span className="max-[400px]:hidden">LuckySave</span>
+      <span className="max-[420px]:hidden">LuckySave</span>
     </Link>
   );
 }
 
+// On a phone there is room for two links next to the sign-in button: Winners covers the draws (each
+// win links to its verify page), so Draws folds away below 640px and Live below 479px, and the logo
+// shows its name from 420px (widths measured with "My savings"); both links stay one tap away on the pages.
 const NAV = [
-  { href: "/circles", label: "Circles", match: ["/circles", "/c/"] },
-  { href: "/draws", label: "Draws", match: ["/draws"] },
-  { href: "/live", label: "Live", match: ["/live"] },
+  { href: "/circles", label: "Circles", match: ["/circles", "/c/"], hide: "" },
+  { href: "/winners", label: "Winners", match: ["/winners"], hide: "" },
+  { href: "/draws", label: "Draws", match: ["/draws"], hide: "max-sm:hidden" },
+  { href: "/live", label: "Live", match: ["/live"], hide: "max-[479px]:hidden" },
 ];
 
 export function SiteHeader() {
@@ -30,18 +34,23 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-4">
         <Logo />
         <nav className="flex min-w-0 items-center gap-0.5 text-sm font-medium sm:gap-1">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cx(
-                "rounded-xl px-2.5 py-2 transition-colors hover:bg-white max-[359px]:px-1.5 sm:px-3",
-                item.match.some((m) => pathname.startsWith(m)) ? "text-ink" : "text-muted",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {NAV.map((item) => {
+            const active = item.match.some((m) => pathname.startsWith(m));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cx(
+                  "rounded-xl px-2.5 py-2 transition-colors hover:bg-white max-[359px]:px-1.5 sm:px-3",
+                  active ? "text-ink" : "text-muted",
+                  item.hide,
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
           <Link
             href="/app"
             className={cx(

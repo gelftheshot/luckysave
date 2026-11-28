@@ -7,6 +7,7 @@ import { useCircle } from "@/lib/circle-context";
 import { describeInterval } from "@/lib/circles";
 import { isMockMode } from "@/lib/config";
 import { APPROX_SLOT_MS, DRAW_DELAY_SLOTS, LEADER_GAP_SLOTS } from "@/lib/constants";
+import { currentCopy } from "@/lib/errors";
 import { formatUsd, formatUsdShort, shortAddress } from "@/lib/format";
 import { useDraw, useDrawSignature, useNowSecs, usePool, useSlot } from "@/lib/hooks";
 import { drawReadyAfterSlot, type DrawRecordView, type PoolView } from "@/lib/program";
@@ -98,10 +99,11 @@ function WinnerReveal({ draw, mine }: { draw: DrawRecordView; mine: string | nul
         </p>
         {done && (
           <div className="animate-rise">
-            <p className="num mt-6 text-5xl font-semibold sm:text-6xl">{formatUsd(draw.prize)}</p>
+            <p className="num mt-6 break-words text-4xl font-semibold min-[400px]:text-5xl sm:text-6xl">{formatUsd(draw.prize)}</p>
             <p className="mt-2 text-white/70">
-              {won ? "That's you! The prize was added to your savings." : "added to their savings. Everyone else's savings are untouched."}
+              {won ? "That's you! The prize was added to your savings." : "was added to their savings. Everyone else's savings are unchanged."}
             </p>
+            <p className="mt-1 text-xs text-white/50">Demo prize funded separately with test tokens.</p>
             <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <Link href={paths.draw(draw.round)} className="rounded-2xl bg-white px-5 py-3 font-semibold text-ink hover:bg-brand-soft">
                 Verify this draw
@@ -157,10 +159,13 @@ function Drawing({ pool }: { pool: PoolView }) {
       <h2 className="mt-3 text-2xl font-semibold sm:text-3xl">{passed ? "Reading the two winning blocks…" : "Waiting for the winning blocks"}</h2>
       <p className="mt-2 text-white/70">
         Savings are frozen: {formatUsdShort(pool.snapshotTotal)} held since the last draw is in this one. The winner
-        comes from the hashes of two future blocks: the first one from block{" "}
-        <span className="num font-semibold text-white">{target.toString()}</span> on, and the first one from block{" "}
-        <span className="num font-semibold text-white">{ready.toString()}</span> on. Each block producer makes 4 blocks in a
-        row, so the two normally come from different producers. Nobody can know their hashes in advance.
+        comes from the hashes of two blocks that don&apos;t exist yet, from two leader windows: the first block from slot{" "}
+        <span className="num font-semibold text-white">{target.toString()}</span> on, and the first from slot{" "}
+        <span className="num font-semibold text-white">{ready.toString()}</span> on.
+      </p>
+      <p className="mt-2 text-sm text-white/55">
+        The producer of the later block could still bias the result by skipping its slot; a VRF (MagicBlock or ORAO) is the
+        planned upgrade. Once it&apos;s done, anyone can verify the calculation.
       </p>
       <div className="mt-6 flex items-end gap-6">
         <div>
@@ -181,7 +186,7 @@ function Drawing({ pool }: { pool: PoolView }) {
       {passed && !isMockMode && result && (
         <div className="mt-5 space-y-3">
           <Notice tone={result.ok ? "success" : "error"}>
-            {result.message} {result.ok && <TxLink signature={result.signature} />}
+            {currentCopy(result.message)} {result.ok && <TxLink signature={result.signature} />}
           </Notice>
           {!result.ok &&
             (session?.kind === "phantom" ? (
@@ -262,18 +267,19 @@ function WaitingForDraw({ pool, compact }: { pool: PoolView; compact: boolean })
             </p>
             <p className="mt-1 font-semibold">{due ? "The draw is due. Anyone can run it." : waiting}</p>
             <p className={`mt-1 text-sm ${due ? "text-white/70" : "text-muted"}`}>
-              Savings freeze, then the winner comes from two future block hashes nobody can know in advance.
-              {isMockMode && !due && " Demo mode: try one now."}
+              Savings freeze, then the winner comes from the hashes of two future blocks. Anyone can verify the calculation
+              afterwards.
+              {isMockMode && !due && " Sample mode: try one now."}
             </p>
           </div>
           <Button variant={canRun ? "gold" : "secondary"} className="shrink-0" busy={busy} disabled={!canRun} onClick={run}>
-            {isMockMode && !due ? "Run a demo draw" : "Run the draw"}
+            {isMockMode && !due ? "Run a sample draw" : "Run the draw"}
           </Button>
         </div>
         {result && result.step !== "start_draw" && (
           <div className="mt-4">
             <Notice tone={result.ok ? "success" : "error"}>
-              {result.message} {result.ok && <TxLink signature={result.signature} />}
+              {currentCopy(result.message)} {result.ok && <TxLink signature={result.signature} />}
             </Notice>
           </div>
         )}
@@ -314,7 +320,9 @@ function WaitingForDraw({ pool, compact }: { pool: PoolView; compact: boolean })
       <div className="mt-6 rounded-2xl bg-gold-soft p-4">
         <Label>Prize</Label>
         <p className="num text-4xl font-semibold text-gold">{formatUsd(pool.prizePot)}</p>
-        <p className="mt-1 text-xs text-gold/90">Sponsor-funded on devnet; on mainnet, interest on the savings.</p>
+        <p className="mt-1 text-xs text-gold/90">
+          Demo prize funded separately with test tokens; your deposit is never used for prizes. Lending yield is planned.
+        </p>
       </div>
       <p className="mt-4 text-sm text-muted">
         When the countdown ends, deposits freeze and the winner is taken from the hashes of two future blocks. Keep this
@@ -322,12 +330,12 @@ function WaitingForDraw({ pool, compact }: { pool: PoolView; compact: boolean })
       </p>
       {(isMockMode || due) && (
         <Button className="mt-5" variant="gold" block busy={busy} onClick={run}>
-          {isMockMode ? "Run a demo draw now" : "Start the draw"}
+          {isMockMode ? "Run a sample draw now" : "Start the draw"}
         </Button>
       )}
       {result && !QUIET_STEPS.has(result.step) && (
         <div className="mt-4">
-          <Notice tone={result.ok ? "success" : "error"}>{result.message}</Notice>
+          <Notice tone={result.ok ? "success" : "error"}>{currentCopy(result.message)}</Notice>
         </div>
       )}
     </Card>

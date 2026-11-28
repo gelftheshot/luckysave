@@ -47,7 +47,7 @@ export function dialToUrl(apiUrl: string, cluster: string = BLINK_CLUSTER): stri
 /** Default text for a shared circle link: the circle's (cleaned) name when it has one, else its number. */
 export function shareMessage(poolId: PoolIdLike, name?: string | null): string {
   const circle = name?.trim() || `Circle #${String(poolId)}`;
-  return `I'm saving with LuckySave: save in dollars, withdraw anytime, win prizes. Join ${circle} on LuckySave:`;
+  return `I'm saving with LuckySave: save in dollars and win prize draws anyone can verify. Join ${circle} on LuckySave:`;
 }
 
 /** X (Twitter) compose window with the text and link filled in. */

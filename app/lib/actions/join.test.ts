@@ -351,7 +351,7 @@ describe("POST /api/actions/join", () => {
 
     const body = (await res.json()) as ActionPostResponse & { transaction: string };
     expect(body.type).toBe("transaction");
-    expect(body.message).toBe("Save 5 USDC in LuckySave Circle #7. Only you can withdraw it, anytime.");
+    expect(body.message).toBe("Save 5 USDC in LuckySave Circle #7. Only you can withdraw it.");
 
     const tx = Transaction.from(Buffer.from(body.transaction, "base64"));
     expect(tx.feePayer?.equals(wallet)).toBe(true);
@@ -385,7 +385,7 @@ describe("POST /api/actions/join", () => {
     const res = await joinPost(postReq("?pool=7&amount=2.5", { account: wallet.toBase58() }), { connection, ...live });
     expect(res.status).toBe(200);
     const body = (await res.json()) as ActionPostResponse;
-    expect(body.message).toBe("Save 2.5 USDC in Addis Savers (Circle #7). Only you can withdraw it, anytime.");
+    expect(body.message).toBe("Save 2.5 USDC in Addis Savers (Circle #7). Only you can withdraw it.");
   });
 
   it("takes the amount from data.amount when the client sends the template unfilled", async () => {
@@ -467,7 +467,7 @@ describe("POST /api/actions/join", () => {
     const res = await joinPost(postReq("?pool=7&amount=5", { account: wallet.toBase58() }), { connection, ...live });
     expect(res.status).toBe(400);
     expect(await message(res)).toBe(
-      "You don't have test USDC yet. Get free test USDC at https://luckysave.test/app first.",
+      "You don't have test USDC yet. Get test USDC at https://luckysave.test/app first.",
     );
   });
 

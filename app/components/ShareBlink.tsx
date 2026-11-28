@@ -1,17 +1,10 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import {
-  blinkApiUrl,
-  circleUrl,
-  dialToUrl,
-  shareMessage,
-  shareOnWhatsAppUrl,
-  shareOnXUrl,
-  type PoolIdLike,
-} from "@/lib/actions/urls";
+import { blinkApiUrl, circleUrl, dialToUrl, shareOnWhatsAppUrl, shareOnXUrl, type PoolIdLike } from "@/lib/actions/urls";
 import { isMockMode } from "@/lib/config";
-import { cx } from "./ui";
+import { inviteText } from "@/lib/guidance";
+import { Button, cx } from "./ui";
 
 const subscribeNever = () => () => {};
 const pageOrigin = () => window.location.origin;
@@ -30,10 +23,10 @@ type Props = {
 };
 
 /**
- * Share buttons for a circle's link: copy it (the main action), share to X or
- * WhatsApp, or open it in dial.to, a third-party blink viewer that may be
- * offline. The link is a Solana Action (blink) that any spec client renders;
- * <BlinkPreview> on the circle page is one.
+ * Share a circle's invite link: copy it (the main action), or share it to X or
+ * WhatsApp. The link is a Solana Action (a blink) that wallet blink clients
+ * render as a card; <BlinkPreview> on the circle page is one. dial.to, a
+ * third-party viewer that may be offline, is offered last as a preview.
  */
 export function ShareBlink({ poolId, name, shareUrl, origin, className }: Props) {
   const browserOrigin = useSyncExternalStore(subscribeNever, pageOrigin, serverOrigin);
@@ -41,7 +34,7 @@ export function ShareBlink({ poolId, name, shareUrl, origin, className }: Props)
   const [copied, setCopied] = useState(false);
 
   const link = shareUrl ?? (base ? circleUrl(base, poolId) : "");
-  const text = shareMessage(poolId, name);
+  const text = inviteText(poolId, name);
   const ready = link !== "" && base !== "";
 
   async function copy() {
@@ -57,20 +50,14 @@ export function ShareBlink({ poolId, name, shareUrl, origin, className }: Props)
 
   return (
     <div className={cx("space-y-3", className)}>
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-paper py-1.5 pl-4 pr-1.5">
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted" title={link}>
-          {link || "\u00a0"}
-        </span>
-        <button
-          type="button"
-          onClick={copy}
-          disabled={!link}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
-        >
-          <CopyIcon />
-          <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
-        </button>
-      </div>
+      <p className="truncate rounded-2xl border border-line bg-paper px-4 py-2.5 font-mono text-xs text-muted" title={link}>
+        {link || " "}
+      </p>
+
+      <Button block onClick={() => void copy()} disabled={!link}>
+        <CopyIcon />
+        <span aria-live="polite">{copied ? "Link copied" : "Copy invite link"}</span>
+      </Button>
 
       <div className="grid grid-cols-2 gap-2">
         <ShareButton href={ready ? shareOnXUrl(link, text) : ""}>
@@ -84,22 +71,26 @@ export function ShareBlink({ poolId, name, shareUrl, origin, className }: Props)
       </div>
 
       <p className="text-xs leading-relaxed text-muted">
-        The link is a Solana Action (a blink): a blink client shows it as a card where wallet users save on devnet. Anywhere
-        else, WhatsApp included, it opens this page.{" "}
-        {ready && (
+        Wallet users can open the invite and approve a devnet transaction. In WhatsApp, it opens the circle page.
+      </p>
+
+      {ready && (
+        <div className="text-xs leading-relaxed text-muted">
           <a
             href={dialToUrl(blinkApiUrl(base, poolId))}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-semibold text-ink underline-offset-2 hover:underline"
+            className="inline-flex min-h-9 items-center gap-1 font-semibold text-ink underline-offset-2 hover:underline"
           >
             <BoltIcon />
-            Open in dial.to
+            Preview the wallet invite
           </a>
-        )}{" "}
-        (a third-party blink viewer; it may be offline).
-        {isMockMode && <span className="text-gold"> Demo mode: the blink previews, but saving through it is off.</span>}
-      </p>
+          <p>
+            Opens dial.to, a third-party blink viewer that may be offline.
+            {isMockMode && <span className="text-gold"> Sample mode: the invite previews, but saving through it is off.</span>}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

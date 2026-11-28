@@ -8,8 +8,10 @@
  *
  * The featured circle gets a devnet sponsor prize (lib/server/sponsor.ts):
  * when a draw has emptied its prize pot and someone is saving, the crank adds
- * it with `fund_prize` (together with `start_draw` when the draw is due), and
- * right after each draw it funds the next one.
+ * it with `fund_prize` from the faucet wallet (in the same transaction as, and
+ * before, `start_draw` when the draw is due), and right after each draw it
+ * funds the next one. So a due draw always has a prize, as long as the faucet
+ * wallet holds more than the ten grants it keeps for testers.
  *
  * Anyone can create a circle, so for circles other than the featured one the
  * server pays for a bounded number of draws (`draw` creates the DrawRecord,

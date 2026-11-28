@@ -6,6 +6,11 @@
  * from the faucet wallet with the program's own `fund_prize`, at most once per
  * round. It stands in for the interest savings would earn on mainnet, and the
  * app labels the prize as sponsor-funded. Savers' deposits are never touched.
+ *
+ * The faucet wallet also hands out test dollars, and at 10-minute draws the
+ * sponsor prize alone would spend $6 an hour, so it always leaves ten faucet
+ * grants ($20 at the default $2) for testers: below that the prize pauses
+ * until the wallet is topped up, and the faucet keeps working.
  */
 import type { Program } from "@anchor-lang/core";
 import { PublicKey, type Connection, type Keypair, type TransactionInstruction } from "@solana/web3.js";
@@ -15,6 +20,13 @@ import { refundRateLimit, takeLimits } from "./http";
 
 const HOUR = 60 * 60_000;
 const ZERO = BigInt(0);
+/** Faucet grants the sponsor prize always leaves in the wallet, for testers. */
+const GRANTS_KEPT_FOR_TESTERS = BigInt(10);
+
+/** Test dollars (base units) the sponsor prize never spends: ten faucet grants. */
+export function keptForFaucet(): bigint {
+  return serverEnv.faucetAmount * GRANTS_KEPT_FOR_TESTERS;
+}
 
 export type SponsorPrize = {
   ix: TransactionInstruction;
@@ -25,7 +37,13 @@ export type SponsorPrize = {
   release: () => void;
 };
 
-/** An open circle with savers and an empty prize pot (and a sponsor prize configured). */
+/**
+ * An open circle with savers and an empty prize pot (and a sponsor prize
+ * configured). It does not wait for eligible savers: when every dollar arrived
+ * since the last draw, `start_draw` postpones instead of drawing, which makes
+ * that money count, and the prize stays in the pot for the next draw. Without
+ * a prize `start_draw` fails with NoPrize, so that money would never count.
+ */
 export function needsSponsorPrize(pool: Pick<PoolView, "status" | "prizePot" | "totalPrincipal">): boolean {
   return serverEnv.sponsorPrize > ZERO && pool.status === "open" && pool.prizePot === ZERO && pool.totalPrincipal > ZERO;
 }
@@ -33,7 +51,8 @@ export function needsSponsorPrize(pool: Pick<PoolView, "status" | "prizePot" | "
 /**
  * The `fund_prize` instruction for the sponsor prize, or null when it is not
  * needed, was already added this round (per server instance), the hourly
- * budget (12) is used up, or the sponsor wallet lacks the test dollars.
+ * budget (12) is used up, or paying it would leave the sponsor (faucet) wallet
+ * with less than ten faucet grants of test dollars.
  */
 export async function prepareSponsorPrize(
   connection: Connection,
@@ -52,7 +71,7 @@ export async function prepareSponsorPrize(
 
   const amount = serverEnv.sponsorPrize;
   const held = await fetchTokenBalance(connection, sponsor.publicKey, new PublicKey(pool.mint));
-  if (held < amount) {
+  if (held < amount + keptForFaucet()) {
     release();
     return null;
   }

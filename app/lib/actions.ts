@@ -421,7 +421,7 @@ export function useSaverActions() {
           Number(data.sol ?? 0) > 0
             ? " (plus a little SOL for network fees)"
             : data.solUnavailable === true
-              ? ". The faucet can't add SOL for network fees right now: get free devnet SOL at faucet.solana.com"
+              ? ". The faucet can't add SOL for network fees right now: get devnet SOL at faucet.solana.com"
               : "";
         return ok(`${formatUsd(BigInt(String(data.amount)))} of test dollars are on the way${sol}.`, String(data.signature));
       } catch (err) {
@@ -505,7 +505,7 @@ export function useSaverActions() {
         if (lamports < needed) {
           const sol = (n: number) => (n / LAMPORTS_PER_SOL).toFixed(3);
           return failed(
-            `Creating a circle needs about ${sol(needed)} devnet SOL for its storage, and this wallet has ${sol(lamports)}. Tap “Get test dollars” (it adds a little devnet SOL when the faucet can), or get free devnet SOL at faucet.solana.com, then try again.`,
+            `Creating a circle needs about ${sol(needed)} devnet SOL for its storage, and this wallet has ${sol(lamports)}. Tap “Get test dollars” (it adds a little devnet SOL when the faucet can), or get devnet SOL at faucet.solana.com, then try again.`,
           );
         }
         if (p.prize > ZERO) {

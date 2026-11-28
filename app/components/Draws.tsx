@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useCircle } from "@/lib/circle-context";
 import { formatDate, formatUsd, formatUsdShort, shortAddress } from "@/lib/format";
 import { useDraw, useDraws, useDrawSignature, usePool } from "@/lib/hooks";
+import { POOL_ADDRESS } from "@/lib/program";
 import { useSession } from "@/lib/session";
-import { PoolUnavailable } from "./PoolStats";
 import { bytesToHex } from "@/lib/verifyDraw";
+import { winFromDraw } from "@/lib/winners";
+import { PoolUnavailable } from "./PoolStats";
 import { VerifyPanel } from "./VerifyPanel";
 import { AddressLink, Card, Label, Skeleton, TxLink } from "./ui";
+import { WinnerCard } from "./WinnerCard";
 
 export function DrawsList() {
   const { data: pool, error: poolError } = usePool();
-  const { data: draws, error } = useDraws(pool?.round);
+  const { data: draws, error, mutate } = useDraws(pool?.round);
   const { session } = useSession();
   const { paths } = useCircle();
 
@@ -27,8 +30,22 @@ export function DrawsList() {
           <Skeleton className="h-14 w-full" />
         </div>
       )}
-      {error && !draws && <p className="p-5 text-sm text-muted">We couldn&apos;t load past draws right now.</p>}
-      {draws && draws.length === 0 && <p className="p-5 text-muted">No draws yet. The first one is coming up soon.</p>}
+      {error && !draws && (
+        <p className="p-5 text-sm text-muted">
+          We couldn&apos;t load past draws right now.{" "}
+          <button type="button" onClick={() => void mutate()} className="font-semibold text-brand hover:underline">
+            Try again
+          </button>
+        </p>
+      )}
+      {draws && draws.length === 0 && (
+        <div className="p-5">
+          <p className="font-semibold">No draws yet; the first draw is coming.</p>
+          <p className="mt-1 text-sm text-muted">
+            Each completed draw appears here with its winner, and you can verify it in your browser.
+          </p>
+        </div>
+      )}
       {draws && draws.length > 0 && (
         <ul className="divide-y divide-line">
           {draws.map((d) => (
@@ -59,7 +76,9 @@ export function DrawsList() {
 export function DrawDetail({ round }: { round: number }) {
   const { data: draw, error, isLoading } = useDraw(round);
   const { data: signature } = useDrawSignature(round);
-  const { paths } = useCircle();
+  const { data: pool } = usePool();
+  const { paths, poolId } = useCircle();
+  const { session } = useSession();
 
   if (isLoading) {
     return (
@@ -99,6 +118,11 @@ export function DrawDetail({ round }: { round: number }) {
         </div>
       </Card>
       <VerifyPanel draw={draw} />
+      <WinnerCard
+        variant="full"
+        win={winFromDraw(draw, { address: draw.pool, poolId, name: pool?.name ?? "" }, POOL_ADDRESS.toBase58())}
+        mine={session?.address === draw.winner}
+      />
       <details className="rounded-3xl border border-line bg-card px-5 py-4 text-sm sm:px-6">
         <summary className="cursor-pointer font-semibold text-muted">On-chain record</summary>
         <dl className="mt-3 space-y-2">

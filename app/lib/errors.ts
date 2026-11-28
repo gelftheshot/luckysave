@@ -6,7 +6,7 @@
  */
 export const PROGRAM_ERRORS: { name: string; message: string }[] = [
   { name: "PoolFull", message: "This circle is full (64 savers). Only people already saving here can add more." },
-  { name: "DrawInProgress", message: "A draw is happening right now. Deposits and withdrawals reopen in a minute." },
+  { name: "DrawInProgress", message: "A draw is running right now. Saving and withdrawals resume when it finishes." },
   { name: "DrawNotReady", message: "The next draw is not open yet." },
   { name: "NoPrize", message: "There is no prize to draw yet." },
   { name: "NoSavers", message: "Nobody is saving in this circle yet." },
@@ -117,6 +117,29 @@ export function mayUseFallback(outcome: { hash?: string; code?: string }): boole
   return !outcome.hash && !NO_FALLBACK.has(outcome.code ?? "");
 }
 
+/**
+ * Retired wording that older messages (lib/actions.ts, the API routes) may
+ * still contain, mapped to the current copy: the deposit-box button is
+ * “Finish deposit”, a draw has no fixed end time, devnet SOL is not described
+ * as free, and a postponed draw keeps its number.
+ */
+const RETIRED_COPY: [RegExp, string][] = [
+  [/[“"]Add it to my savings[”"]/g, "“Finish deposit”"],
+  [/Deposits and withdrawals reopen in a minute\./g, "Saving and withdrawals resume when it finishes."],
+  [/Deposits reopen in a minute\./g, "Saving resumes when it finishes."],
+  [/Withdrawals reopen in a minute\./g, "Withdrawals resume when it finishes."],
+  [/\bget free devnet SOL\b/g, "get devnet SOL"],
+  [
+    /Every dollar in this circle arrived after the last draw, so the draw moved back one round\. From now on, all of it counts\./g,
+    "No savings qualified for this draw yet, so it was postponed by one interval. All current savings now count in it.",
+  ],
+];
+
+/** A message from an action or the server, in the app's current wording. */
+export function currentCopy(message: string): string {
+  return RETIRED_COPY.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), message);
+}
+
 /** Where Phantom's devnet switch is. LuckySave runs on devnet; Phantom starts on mainnet. */
 export const PHANTOM_DEVNET_HINT = "Settings → Developer Settings → Testnet Mode on, network Solana Devnet";
 
@@ -128,7 +151,7 @@ export function humanizeError(err: unknown): string {
   if (/user rejected|rejected the request|declined|cancel/i.test(text)) return "You cancelled the request.";
   if (/already in use/i.test(text)) return "That circle number was just taken. Please try again.";
   if (/insufficient funds|insufficient lamports|no record of a prior credit/i.test(text))
-    return "Your account needs a little devnet SOL for network fees. Tap “Get test dollars”, or get free devnet SOL at faucet.solana.com.";
+    return "Your account needs a little devnet SOL for network fees. Tap “Get test dollars”, or get devnet SOL at faucet.solana.com.";
   if (/TokenAccountNotFound|could not find account|AccountNotInitialized|3012/i.test(text))
     return "You don't have any test dollars yet. Tap “Get test dollars” first.";
   if (/blockhash not found|block height exceeded|expired/i.test(text))

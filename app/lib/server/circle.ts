@@ -8,12 +8,13 @@ import { serverConnection } from "./chain";
 export type CircleRef = { poolId: bigint; address: PublicKey; featured: boolean };
 
 /**
- * Whether the server spends its own SOL or test dollars on this circle: the
- * featured circle always, any other circle only when it uses the app's mint
- * (NEXT_PUBLIC_USDC_MINT, which circles created in the app use). Anyone can
- * create a mint and a circle that uses it, so a circle with someone else's
- * mint gets no faucet, sweep or crank from the server; its savers can still
- * do all of it with their own wallets.
+ * Whether the server spends its own SOL on this circle (draws, sweeps, deposit
+ * boxes): the featured circle always, any other circle only when it uses the
+ * app's mint (NEXT_PUBLIC_USDC_MINT, which circles created in the app use).
+ * Anyone can create a mint and a circle that uses it, so a circle with someone
+ * else's mint gets no sweep or crank from the server; its savers can still do
+ * all of it with their own wallets. The faucet is stricter: it only ever hands
+ * out the app's mint, in the featured circle too (app/api/faucet).
  */
 export function usesAppMint(circle: Pick<CircleRef, "featured">, pool: Pick<PoolView, "mint">): boolean {
   return circle.featured || pool.mint === ENV_USDC_MINT.toBase58();

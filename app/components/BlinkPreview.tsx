@@ -66,7 +66,9 @@ async function waitForConfirmation(connection: Connection, signature: string): P
  */
 export function BlinkPreview({ poolId }: { poolId: bigint }) {
   const api = `/api/actions/join?pool=${poolId}`;
-  const { data: card, error, isLoading } = useSWR(["blink-card", api], () => fetchCard(api), { refreshInterval: 30_000 });
+  const { data: card, error, isLoading, isValidating, mutate: reload } = useSWR(["blink-card", api], () => fetchCard(api), {
+    refreshInterval: 30_000,
+  });
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
   const { session } = useSession();
@@ -127,8 +129,8 @@ export function BlinkPreview({ poolId }: { poolId: bigint }) {
     <Card>
       <h2 className="text-lg font-semibold">Preview the blink</h2>
       <p className="mt-1 text-sm text-muted">
-        What a blink client shows for this circle&apos;s link, from the same Solana Action. Press a button to save with
-        Phantom on devnet, exactly as from the blink.
+        What a wallet&apos;s blink client shows for this circle&apos;s invite link, built from the same Solana Action. Press a
+        button to save with Phantom on devnet, exactly as from the blink.
       </p>
 
       <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-paper">
@@ -138,7 +140,14 @@ export function BlinkPreview({ poolId }: { poolId: bigint }) {
             <Skeleton className="mt-3 h-12 w-full" />
           </div>
         )}
-        {error && !card && <p className="p-4 text-sm text-muted">{(error as Error).message}</p>}
+        {error && !card && (
+          <div className="p-4 text-sm">
+            <p className="text-muted">{(error as Error).message}</p>
+            <Button variant="secondary" className="mt-3 min-h-11 px-4 text-sm" busy={isValidating} onClick={() => void reload()}>
+              Try again
+            </Button>
+          </div>
+        )}
         {card && (
           <div className="flex flex-col gap-4 p-4 sm:flex-row">
             {icon && (
@@ -151,18 +160,18 @@ export function BlinkPreview({ poolId }: { poolId: bigint }) {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {actions.map((action) =>
                   action.parameters?.length ? (
-                    <div key={action.href} className="flex min-w-0 items-center gap-2">
+                    <div key={action.href} className="flex min-w-0 flex-wrap items-center gap-2">
                       <input
                         aria-label={action.parameters[0].label ?? "Amount in USDC"}
                         inputMode="decimal"
                         placeholder={action.parameters[0].label ?? "Amount"}
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
-                        className="min-h-10 w-40 min-w-0 rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand"
+                        className="min-h-11 w-40 min-w-0 rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand"
                       />
                       <Button
                         variant="secondary"
-                        className="min-h-10 px-4 text-sm"
+                        className="min-h-11 px-4 text-sm"
                         busy={busy === action.label}
                         disabled={card.disabled || busy !== null}
                         onClick={() => void press(action)}
@@ -173,7 +182,7 @@ export function BlinkPreview({ poolId }: { poolId: bigint }) {
                   ) : (
                     <Button
                       key={action.href}
-                      className="min-h-10 px-4 text-sm"
+                      className="min-h-11 px-4 text-sm"
                       busy={busy === action.label}
                       disabled={card.disabled || busy !== null}
                       onClick={() => void press(action)}

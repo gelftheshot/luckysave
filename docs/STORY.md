@@ -8,7 +8,7 @@ The story behind LuckySave, with every number sourced. The README, the submissio
 
 **A ticket's price is spent, win or lose. A savings deposit is not.** Prize-linked savings keeps the thrill of a draw but pays prizes from interest, and savers can take their deposit back. UK Premium Bonds, offered since 1956, have more than 22 million holders today. In Michigan's Save to Win pilot (2009), 56% of surveyed account holders said they had not saved regularly before, and 59% had spent money on the lottery in the previous six months. In South Africa, people who chose a bank's prize-linked account raised their savings by about 1% of annual income, and the study suggests it substituted for lottery gambling. Studies like these suggest prize-linked savings attracts non-savers and lottery players and can move some lottery money into savings.
 
-**LuckySave brings this model to digital dollars, for anyone with a Google account.** Savers sign in with Google, with no seed phrase, and save USDC on Solana; Pollar sponsors the fees, so they pay no gas. The pool's yield funds a weekly prize. Deposits are never used for prizes and can be withdrawn anytime, only to the saver. Your chance is your share of the money held since the last draw, so last-minute deposits cannot buy a draw. The saver list and weights are frozen on-chain before the random value exists. The program picks the winner, nobody at LuckySave can choose it, and anyone can re-check it in the browser. Prize Circles let friends, a class or a company run their own draw and share it as a Solana Blink.
+**LuckySave brings this model to digital dollars, for anyone with a Google account.** Savers sign in with Google, with no wallet app or seed phrase, and save USDC on Solana; savers pay no gas (Pollar sponsors it). Prizes come from sponsors or interest: on devnet the prize is sponsor-funded test money, and on mainnet it would be lending yield. Your deposit is never used for prizes, and it can be withdrawn whenever the circle is open, only to you. Your chance is your share of the money held since the last draw, so last-minute deposits cannot buy a draw. The saver list and weights are frozen on-chain before the random value exists, the program reads two block hashes itself, and anyone can re-check the result in the browser: draws anyone can verify. Prize Circles let friends, a savings club or a company run their own draw and share it as a Solana Blink.
 
 Digital dollars suit this audience: in a 2024 survey of crypto users in five emerging markets, 69% had converted local currency into stablecoins, and saving in dollars was the top goal in Nigeria.
 
@@ -22,26 +22,31 @@ Other projects have already put prize-linked savings on a blockchain:
 - **PoolTogether's legal test.** Kent v. PoolTogether (E.D.N.Y., filed 2021) claimed it was an illegal lottery. Judge Frederic Block dismissed the case in June 2023 for lack of standing and did not rule on whether it is a lottery. ([The Block](https://www.theblock.co/post/233633/judge-dismisses-lawsuit-claiming-defi-protocol-operated-illegal-lottery))
 - **Tramplin** (Solana) is "a non-custodial premium staking platform with verifiable and random rewards distribution". It turns SOL staking rewards into prizes, and it was one of 10 Grand Prize winners ($10,000 each plus Solana dApp Store placement) in Solana Mobile's MONOLITH hackathon in 2026. ([Solana Mobile](https://solanamobile.com/blog/solana-mobile-monolith-hackathon-winners-announced))
 
-LuckySave's contribution is the combination:
+PoolTogether supports USDC too, so saving in stablecoins is not a difference. LuckySave's differences:
 
-1. A proven offline model (22 million+ Premium Bonds holders, and Save to Win reaching non-savers and lottery players) brought to people who save in stablecoins.
-2. USDC savings with Google sign-in and no gas for the saver (Pollar), instead of a crypto wallet and a seed phrase.
-3. Weights frozen on-chain before the random value exists, with the winner recomputable in any browser.
-4. The next-round rule: money counts only once it has been held through a draw, which stops last-minute whales.
-5. Prize Circles for any group, shared through Solana Blinks.
+1. Google sign-in with no wallet app, seed phrase or gas (Pollar sponsors it), instead of a crypto wallet.
+2. Prize Circles for any group, shared as Solana Blinks.
+3. In-browser draw verification: the winner is recomputed from the on-chain record, step by step.
+4. Fresh money counts from the next round: money has weight only once it has been held through a draw.
+5. Per-saver deposit boxes: a Google deposit can only ever become its owner's savings.
+
+Present 3 and 4 as how LuckySave works, not as features PoolTogether lacks: its draws use a VRF, and it has its own rules against last-minute deposits.
 
 ## What we do not claim
 
 | Do not say | Say instead |
 |---|---|
-| "Risk-free", "guaranteed", "never lose a cent" | "Prizes come only from yield. Your deposit is never used for prizes, and you can withdraw anytime." Smart-contract risk, USDC issuer or depeg risk and, on mainnet, lending-protocol risk remain. |
-| "Draws nobody can rig" | "The saver list and weights are frozen before the random value exists, the program picks the winner, nobody at LuckySave can choose it, and anyone can re-check it in the browser." The draw mixes the hashes of two blocks, normally from two different validators, but the validator that produces the second one (block B) sees the first and can still influence the result. A VRF oracle is the mainnet upgrade. Never say "it would take two validators to cheat". |
-| "No fees", "free transactions" | "Savers pay no gas, because Pollar sponsors the fees." |
+| "Risk-free", "guaranteed", "never lose a cent", "no-loss" (for LuckySave) | "Your deposit is never used for prizes." Smart-contract risk, USDC issuer or depeg risk and, on mainnet, lending-protocol risk remain. |
+| "Withdraw anytime" | "Withdraw whenever the circle is open, only to your own account. Saving and withdrawals pause while a draw runs." Google savers' withdrawals also need LuckySave's relayer. |
+| "Draws nobody can rig", "unriggable", "provably fair", "Nobody at LuckySave can choose the winner" | "Draws anyone can verify." The saver list and weights are frozen before the random value exists, and the program reads two block hashes itself, from two leader windows. The validator that produces the later block (B) sees the first and can still bias the result by skipping its slots. A VRF (MagicBlock or ORAO) is the upgrade path. Never say "it would take two validators to cheat". |
+| "No fees", "free", "free transactions" | "Savers pay no gas (Pollar sponsors it)." Say "test dollars", not "free dollars". |
+| "Dollars, not volatile tokens" as a difference from PoolTogether | PoolTogether supports USDC too. The real differences are listed in "What is new here" above. |
+| "Prizes come from yield" (about the devnet demo) | "On devnet the prize is sponsor-funded test money." |
 | Anything that calls LuckySave a lottery, betting or gambling; "legal everywhere" | "Prize-linked savings." In most places a prize draw that requires a deposit is legally a lottery unless a law exempts it. The US American Savings Promotion Act (2014) covers only financial institutions, and state law still applies. Mainnet launch depends on licensing in each market. |
 | "Available in Ethiopia" | "Built by a team in Addis Ababa for markets where USDC savings are allowed, launching only where licensed." The National Bank of Ethiopia's Public Notice on Virtual Assets (23 July 2026) bars virtual-asset transactions, stablecoins included, unless the NBE expressly authorizes them. Source: a [law-firm summary](https://www.afriwise.com/blog/ethiopias-virtual-asset-ban-explained-what-the-nbes-july-2026-notice-actually-covers); we have not read the notice itself. |
 | "Proven to reduce gambling", "treats" or "prevents" gambling addiction | "Studies suggest prize-linked savings attracts non-savers and lottery players and can move some lottery money into savings." LuckySave is a way to save that keeps the thrill of a draw without staking the deposit. The Lancet Commission estimates that 80 million adults have a gambling disorder or problem gambling; LuckySave is not a treatment. |
 | "The first no-loss savings app on Solana" | "PoolTogether has run since 2019 and Tramplin is on Solana; LuckySave's contribution is the combination above." |
-| A real prize from devnet yield | "On devnet the prize is simulated with `fund_prize`. On mainnet it would come from lending yield." |
+| A real prize from devnet yield | "On devnet the prize is sponsor-funded test money (`fund_prize`). On mainnet it would come from lending yield." |
 
 ## Fact sheet
 
@@ -74,6 +79,8 @@ Confidence: **primary** means the claim was checked against the original source.
 | 23 | In a GeoPoll survey of 2,866 people in six African countries, **54% to 64%** said they had bet on football in the past 12 months (Kenya 64%, Ghana 60%, Tanzania 59%, South Africa 58%, Uganda 57%, Nigeria 54%), and 55% of bettors bet at least weekly. | Survey 24 Jun to 16 Jul 2026 | [GeoPoll: Betting in Africa 2026](https://www.geopoll.com/blog/betting-africa-2026/) | Primary | A mobile survey of phone users, not a national census. Say "in a 2026 GeoPoll survey", and note that the question was about football betting in the past 12 months. |
 | 24 | In a 2024 survey of 2,541 crypto users in Brazil, India, Indonesia, Nigeria and Turkey (Castle Island Ventures and Brevan Howard Digital, sponsored by Visa), **69%** said they had converted local currency into stablecoins. | Published 12 Sep 2024 | [CoinDesk on "Stablecoins: The Emerging Market Story"](https://www.coindesk.com/business/2024/09/12/stablecoins-increasingly-used-for-savings-payments-in-emerging-countries-but-crypto-trading-still-leads-report) | Secondary | Crypto users, not the general population, and Visa sponsored it. |
 | 25 | In the same survey, saving in US dollars was the second most common stablecoin goal overall and the **top goal in Nigeria**. | Published 12 Sep 2024 | [CoinDesk (quoting Nic Carter, Castle Island Ventures)](https://www.coindesk.com/business/2024/09/12/stablecoins-increasingly-used-for-savings-payments-in-emerging-countries-but-crypto-trading-still-leads-report) | Secondary | Do not use the "47% save in dollars" figure from some coverage; it is unconfirmed, and another write-up says 43%. |
+| 26 | Save to Win's 2009 prizes were sponsor-funded: "each credit union contributed funds towards marketing and the prizes, including the grand prize, which was also supplemented by funds from the grant award". The grant came from CFSI's Nonprofit Opportunities Fund, "generously supported by The Walmart Foundation". In 2009 the prizes were monthly cash prizes of $15 to $400 and a **$100,000** grand prize. | 2009 (report dated 1 Mar 2010) | [Save to Win: 2009 Final Project Results](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf) | Primary | Say "funded by the credit unions and a foundation-backed grant". |
+| 27 | The same report puts Save to Win's incentive (prize) cost at about **2 cents per dollar saved**, against $1.96 for a matched-savings (IDA) program. | 2009 | [Save to Win: 2009 Final Project Results](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf) | Primary | The 2-cent figure is the report's comparison for low-income account holders ($18,458 of a $139,010 total incentive cost). Across all accounts, $139,010 against $8.56 million saved is about 1.6 cents, so say "about 2 cents". |
 
 ## Numbers not to use
 

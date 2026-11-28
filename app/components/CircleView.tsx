@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { CircleProvider, useCircle } from "@/lib/circle-context";
 import { circleTitle, cleanName, describeInterval } from "@/lib/circles";
 import { isMockMode } from "@/lib/config";
@@ -12,12 +13,24 @@ import { BlinkPreview } from "./BlinkPreview";
 import { AccountBar, SaverSection, SessionNotices, SignedOut } from "./Dashboard";
 import { OnChainDetails } from "./Details";
 import { DrawsList } from "./Draws";
-import { FundPrizeCard } from "./FundPrize";
+import { FundPrizeCard, SponsoredBy } from "./FundPrize";
 import { LiveDraw } from "./LiveDraw";
 import { LiveDrawBanner } from "./LiveDrawBanner";
 import { PoolStats } from "./PoolStats";
 import { ShareBlink } from "./ShareBlink";
 import { Badge, Card, Notice, Skeleton, Spinner } from "./ui";
+import { RecentWinners } from "./WinnersWall";
+
+/** True once `ms` have passed since mount while `active` (a just-created circle that still isn't visible). */
+function useTakingLong(active: boolean, ms: number): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => setSlow(true), ms);
+    return () => clearTimeout(timer);
+  }, [active, ms]);
+  return active && slow;
+}
 
 function CircleHeader({ pool }: { pool: PoolView }) {
   const { session } = useSession();
@@ -52,11 +65,34 @@ function CircleHeader({ pool }: { pool: PoolView }) {
 }
 
 function CircleBody({ created }: { created: boolean }) {
-  const { data: pool, error } = usePool();
+  const { data: pool, error, mutate } = usePool();
   const { session } = useSession();
+  const slowSetup = useTakingLong(pool === null && created, 30_000);
 
   if (pool === null || (error && !pool)) {
     if (pool === null && created) {
+      if (slowSetup) {
+        return (
+          <Card>
+            <p className="font-semibold">Your transaction was submitted, but we haven&apos;t loaded the circle yet.</p>
+            <p className="mt-1 text-sm text-muted">
+              The network may be slow to show it. Don&apos;t create it again: try loading it once more in a moment.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void mutate()}
+                className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold hover:border-ink/30"
+              >
+                Try again
+              </button>
+              <Link href="/circles" className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-brand hover:underline">
+                Browse circles
+              </Link>
+            </div>
+          </Card>
+        );
+      }
       return (
         <Card>
           <p className="inline-flex items-center gap-2 font-semibold">
@@ -81,8 +117,8 @@ function CircleBody({ created }: { created: boolean }) {
   if (!pool) {
     return (
       <Card>
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="mt-4 h-5 w-80" />
+        <Skeleton className="h-10 w-64 max-w-full" />
+        <Skeleton className="mt-4 h-5 w-80 max-w-full" />
         <Skeleton className="mt-8 h-40 w-full" />
       </Card>
     );
@@ -100,15 +136,21 @@ function CircleBody({ created }: { created: boolean }) {
       <LiveDrawBanner />
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <PoolStats />
+        <div className="flex min-w-0 flex-col gap-4">
+          <PoolStats />
+          <SponsoredBy pool={pool} />
+        </div>
         <Card>
           <h2 className="text-lg font-semibold">Invite people</h2>
           <p className="mt-1 mb-4 text-sm text-muted">
-            Everyone who saves here can withdraw anytime and gets a chance at the prize. Deposits are never used for prizes.
+            Everyone who saves here has a chance at each prize and can withdraw while the circle is open (saving and
+            withdrawals pause during a draw). Deposits are never used for prizes.
           </p>
           <ShareBlink poolId={pool.poolId} name={cleanName(pool.name) || null} />
         </Card>
       </div>
+
+      <RecentWinners />
 
       <BlinkPreview poolId={pool.poolId} />
 

@@ -32,14 +32,16 @@ function NextDraw({ pool }: { pool: PoolView }) {
   return <span className="text-brand">Due now</span>;
 }
 
-function CircleRow({ pool, featured, mine, googleOk }: { pool: PoolView; featured: boolean; mine: boolean; googleOk: boolean | null }) {
+type RowProps = { pool: PoolView; featured: boolean; mine: boolean; me: string | null; googleOk: boolean | null };
+
+function CircleRow({ pool, featured, mine, me, googleOk }: RowProps) {
   return (
     <li>
       <Link
         href={circlePath(pool.poolId)}
         className="block rounded-3xl border border-line bg-card p-5 shadow-sm transition-colors hover:border-ink/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-6"
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-start min-[420px]:justify-between min-[420px]:gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {featured && <Badge tone="brand">Featured</Badge>}
@@ -51,7 +53,7 @@ function CircleRow({ pool, featured, mine, googleOk }: { pool: PoolView; feature
               Draws {describeInterval(pool.drawIntervalSecs)} · started by {mine ? "you" : shortAddress(pool.creator)}
             </p>
           </div>
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 min-[420px]:text-right">
             <p className="text-xs font-medium text-muted">Prize pot</p>
             <p className="num text-2xl font-semibold text-gold sm:text-3xl">{formatUsd(pool.prizePot, { cents: pool.prizePot < BigInt(100_000_000) })}</p>
           </div>
@@ -75,7 +77,17 @@ function CircleRow({ pool, featured, mine, googleOk }: { pool: PoolView; feature
             </dd>
           </div>
         </dl>
-        <p className="mt-3 break-all font-mono text-[11px] text-muted">Circle #{pool.poolId.toString()}</p>
+        <p className="mt-3 text-sm text-muted">
+          {pool.round > 0 ? (
+            <>
+              Draw #{pool.round}: <span className="num font-semibold text-gold">{formatUsdShort(pool.lastPrize)}</span> won by{" "}
+              {me !== null && pool.lastWinner === me ? "you" : shortAddress(pool.lastWinner)}
+            </>
+          ) : (
+            "No draws yet"
+          )}
+        </p>
+        <p className="mt-1 break-all font-mono text-[11px] text-muted">Circle #{pool.poolId.toString()}</p>
       </Link>
     </li>
   );
@@ -163,10 +175,17 @@ export function CirclesList() {
               pool={pool}
               featured={pool.address === featured}
               mine={me !== null && pool.creator === me}
+              me={me}
               googleOk={googleOk(pool)}
             />
           ))}
         </ul>
+      )}
+
+      {circles && circles.some((c) => c.round > 0) && (
+        <Link href="/winners" className="self-start text-sm font-semibold text-brand hover:underline">
+          See the latest winners in every circle →
+        </Link>
       )}
 
       <p className="text-xs leading-relaxed text-muted">

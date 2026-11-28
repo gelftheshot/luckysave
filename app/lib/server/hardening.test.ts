@@ -72,19 +72,24 @@ describe("POST /api/faucet", () => {
     if (opts.separateFaucet) process.env.FAUCET_SECRET_KEY = JSON.stringify(Array.from(faucet.secretKey));
     const lamports = new Map<string, number>([[faucet.publicKey.toBase58(), opts.faucetLamports]]);
     const sendAndConfirm = vi.fn<(...args: unknown[]) => Promise<string>>(async () => "faucet-signature");
+    const fetchPool = vi.fn(async (_c: unknown, address: PublicKey) => (opts.pool && address.toBase58() === opts.pool.address ? opts.pool : null));
     const connection = { getBalance: async (pk: PublicKey) => lamports.get(pk.toBase58()) ?? 0 };
     vi.doMock("@/lib/server/chain", () => ({ serverConnection: () => connection, sendAndConfirm }));
     vi.doMock("@/lib/program", async (importOriginal) => ({
       ...(await importOriginal<typeof import("../program")>()),
-      fetchPool: async (_c: unknown, address: PublicKey) => (opts.pool && address.toBase58() === opts.pool.address ? opts.pool : null),
+      fetchPool,
       fetchTokenBalance: async (_c: unknown, owner: PublicKey) => (owner.equals(faucet.publicKey) ? (opts.faucetUsdc ?? usd(100)) : BigInt(0)),
     }));
     vi.doMock("@solana/spl-token", async (importOriginal) => ({
       ...(await importOriginal<typeof import("@solana/spl-token")>()),
       getMint: async () => ({ mintAuthority: key(), decimals: 6 }),
     }));
-    return { faucet, sendAndConfirm };
+    return { relayer, faucet, lamports, sendAndConfirm, fetchPool };
   }
+  /** The instructions and signers of the n-th transaction the faucet sent. */
+  const sent = (sendAndConfirm: ReturnType<typeof setup>["sendAndConfirm"], n = 0) =>
+    sendAndConfirm.mock.calls[n] as [unknown, TransactionInstruction[], Keypair[]];
+  const solTransfers = (ixs: TransactionInstruction[]) => ixs.filter((ix) => ix.programId.equals(SystemProgram.programId));
   const ask = (address: string, extra: Record<string, unknown> = {}, ip = "198.51.100.1") =>
     jsonPost("http://localhost/api/faucet", { address, ...extra }, { "x-forwarded-for": ip });
 
@@ -113,30 +118,101 @@ describe("POST /api/faucet", () => {
     expect(ixs.some((ix) => ix.keys.some((k) => k.pubkey.equals(ENV_USDC_MINT)))).toBe(true);
   });
 
-  it("protects the relayer's SOL when the faucet is the relayer", async () => {
-    const low = setup({ faucetLamports: 0.9 * LAMPORTS_PER_SOL });
+  it("serves only the app's mint: another mint in the body, or a featured circle on another mint, gets a 400", async () => {
+    const other = key().toBase58();
+    const s = setup({ faucetLamports: 3 * LAMPORTS_PER_SOL, pool: makePool(BigInt(1), { mint: other }) });
+    const { POST } = await import("@/app/api/faucet/route");
+    const me = key().toBase58();
+
+    // Asked by name: refused before any rate limit or chain read.
+    for (const mint of [other, 7, { mint: other }]) {
+      const res = await POST(ask(me, { mint }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ ok: false, code: "FOREIGN_MINT" });
+    }
+    expect(s.fetchPool).not.toHaveBeenCalled();
+
+    // The featured circle (no pool param) whose pool uses another mint: refused too, and the grant is given back.
+    const featured = await POST(ask(me, { mint: ENV_USDC_MINT.toBase58() }));
+    expect(featured.status).toBe(400);
+    expect(await featured.json()).toMatchObject({ code: "FOREIGN_MINT" });
+    expect(s.sendAndConfirm).not.toHaveBeenCalled();
+
+    // A circle that doesn't exist yet falls back to the app's mint, and the same address can still get its grant.
+    const ok = await POST(ask(me, { pool: "9", mint: ` ${ENV_USDC_MINT.toBase58()} ` }));
+    expect(ok.status).toBe(200);
+    const [, ixs] = sent(s.sendAndConfirm);
+    expect(ixs.some((ix) => ix.keys.some((k) => k.pubkey.equals(ENV_USDC_MINT)))).toBe(true);
+    expect(ixs.some((ix) => ix.keys.some((k) => k.pubkey.toBase58() === other))).toBe(false);
+  });
+
+  it("protects the relayer's 0.3 SOL reserve when the faucet is the relayer", async () => {
+    const { RELAYER_RESERVE_LAMPORTS, faucetFloors } = await import("./env");
+    expect(RELAYER_RESERVE_LAMPORTS).toBe(0.3 * LAMPORTS_PER_SOL);
+    expect(faucetFloors(true)).toEqual({ min: 0.35 * LAMPORTS_PER_SOL, topUps: 0.5 * LAMPORTS_PER_SOL });
+
+    // Below the reserve plus 0.05 SOL: nothing at all.
+    vi.resetModules();
+    const low = setup({ faucetLamports: 0.34 * LAMPORTS_PER_SOL });
     let { POST } = await import("@/app/api/faucet/route");
     const refused = await POST(ask(key().toBase58(), { sol: true }));
     expect(refused.status).toBe(503);
     expect(await refused.json()).toMatchObject({ code: "FAUCET_LOW_SOL" });
     expect(low.sendAndConfirm).not.toHaveBeenCalled();
 
-    // Between 1 and 2 SOL: test dollars yes, a SOL top-up no.
+    // Between 0.35 and 0.5 SOL: test dollars yes, a SOL top-up no.
     vi.resetModules();
-    const mid = setup({ faucetLamports: 1.5 * LAMPORTS_PER_SOL });
+    const mid = setup({ faucetLamports: 0.45 * LAMPORTS_PER_SOL });
     ({ POST } = await import("@/app/api/faucet/route"));
     const noSol = await POST(ask(key().toBase58(), { sol: true }));
     expect(await noSol.json()).toMatchObject({ ok: true, sol: 0, solUnavailable: true });
-    const [, ixs] = mid.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[]];
-    expect(ixs.some((ix) => ix.programId.equals(SystemProgram.programId))).toBe(false);
+    expect(solTransfers(sent(mid.sendAndConfirm)[1])).toHaveLength(0);
 
-    // Above 2 SOL: 0.05 SOL, enough to create a circle.
+    // At 1 SOL (what the devnet relayer held): test dollars plus 0.05 SOL, enough to create a circle.
     vi.resetModules();
-    const rich = setup({ faucetLamports: 3 * LAMPORTS_PER_SOL });
+    const rich = setup({ faucetLamports: 1 * LAMPORTS_PER_SOL });
     ({ POST } = await import("@/app/api/faucet/route"));
     expect(await (await POST(ask(key().toBase58(), { sol: true }))).json()).toMatchObject({ ok: true, sol: 0.05 });
-    const [, withSol] = rich.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[]];
-    expect(withSol.filter((ix) => ix.programId.equals(SystemProgram.programId))).toHaveLength(1);
+    const [, withSol, signers] = sent(rich.sendAndConfirm);
+    expect(solTransfers(withSol)).toHaveLength(1);
+    expect(signers.map((k) => k.publicKey.toBase58())).toEqual([rich.relayer.publicKey.toBase58()]);
+  });
+
+  it("tops up SOL only for a wallet that has almost none, and only when asked", async () => {
+    const s = setup({ faucetLamports: 3 * LAMPORTS_PER_SOL });
+    const { POST } = await import("@/app/api/faucet/route");
+    // Already holds 0.02 SOL: test dollars only, and no "can't add SOL" warning.
+    const funded = key();
+    s.lamports.set(funded.toBase58(), 0.02 * LAMPORTS_PER_SOL);
+    expect(await (await POST(ask(funded.toBase58(), { sol: true }, "198.51.100.20"))).json()).toMatchObject({
+      ok: true,
+      sol: 0,
+      solUnavailable: false,
+    });
+    // A Google saver (no `sol`) never gets SOL.
+    expect(await (await POST(ask(key().toBase58(), {}, "198.51.100.21"))).json()).toMatchObject({ ok: true, sol: 0 });
+    // A fresh Phantom wallet gets 0.05 SOL.
+    expect(await (await POST(ask(key().toBase58(), { sol: true }, "198.51.100.22"))).json()).toMatchObject({ ok: true, sol: 0.05 });
+    expect([0, 1, 2].map((n) => solTransfers(sent(s.sendAndConfirm, n)[1]).length)).toEqual([0, 0, 1]);
+  });
+
+  it("sends from FAUCET_SECRET_KEY when it is set, with its own floors", async () => {
+    const s = setup({ faucetLamports: 0.1 * LAMPORTS_PER_SOL, separateFaucet: true });
+    const { POST } = await import("@/app/api/faucet/route");
+    // 0.1 SOL is far below the relayer's floors, but a separate faucet only keeps 0.05 SOL (and tops up above 0.5).
+    expect(await (await POST(ask(key().toBase58(), { sol: true }))).json()).toMatchObject({ ok: true, sol: 0, solUnavailable: true });
+    const [, ixs, signers] = sent(s.sendAndConfirm);
+    expect(signers.map((k) => k.publicKey.toBase58())).toEqual([s.faucet.publicKey.toBase58()]);
+    expect(signers[0].publicKey.equals(s.relayer.publicKey)).toBe(false);
+    // The test dollars leave the faucet's own token account.
+    const faucetAta = getAssociatedTokenAddressSync(ENV_USDC_MINT, s.faucet.publicKey);
+    expect(ixs.some((ix) => ix.keys.some((k) => k.pubkey.equals(faucetAta)))).toBe(true);
+
+    vi.resetModules();
+    const empty = setup({ faucetLamports: 0.04 * LAMPORTS_PER_SOL, separateFaucet: true });
+    const again = await import("@/app/api/faucet/route");
+    expect(await (await again.POST(ask(key().toBase58()))).json()).toMatchObject({ code: "FAUCET_LOW_SOL" });
+    expect(empty.sendAndConfirm).not.toHaveBeenCalled();
   });
 
   it("sends $2 by default and caps grants per hour across all addresses", async () => {
@@ -311,11 +387,16 @@ describe("POST /api/withdraw", () => {
 });
 
 describe("/api/crank: the featured circle's sponsor prize", () => {
-  function setup(pool: PoolView, opts: { after?: Partial<PoolView>; sponsorUsdc?: bigint } = {}) {
+  function setup(
+    pool: PoolView,
+    opts: { after?: Partial<PoolView>; sponsorUsdc?: bigint; separateFaucet?: boolean; relayerLamports?: number } = {},
+  ) {
     const relayer = liveEnv();
+    const faucet = opts.separateFaucet ? Keypair.generate() : relayer;
+    if (opts.separateFaucet) process.env.FAUCET_SECRET_KEY = JSON.stringify(Array.from(faucet.secretKey));
     const state = { pool, calls: 0 };
     const sendAndConfirm = vi.fn<(...args: unknown[]) => Promise<string>>(async () => "sponsor-signature");
-    const connection = { getSlot: async () => 1_000, getBalance: async () => 2 * LAMPORTS_PER_SOL };
+    const connection = { getSlot: async () => 1_000, getBalance: async () => opts.relayerLamports ?? 2 * LAMPORTS_PER_SOL };
     vi.doMock("@/lib/server/chain", async (importOriginal) => ({
       ...(await importOriginal<typeof import("./chain")>()),
       serverConnection: () => connection,
@@ -327,7 +408,7 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
       fetchPool: async () => (state.calls++ === 0 ? state.pool : { ...state.pool, ...opts.after }),
       fetchTokenBalance: async () => opts.sponsorUsdc ?? usd(50),
     }));
-    return { relayer, state, sendAndConfirm };
+    return { relayer, faucet, state, sendAndConfirm };
   }
   const crank = async (url = "http://localhost/api/crank") => {
     const { POST } = await import("@/app/api/crank/route");
@@ -371,14 +452,97 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     expect(s.sendAndConfirm).not.toHaveBeenCalled();
   });
 
+  it("always leaves ten faucet grants ($20) of test dollars for testers", async () => {
+    // $20.50 in the faucet: paying $1 would leave less than $20, so the prize pauses (the faucet keeps working).
+    let s = setup(makePool(BigInt(1), { prizePot: BigInt(0) }), { sponsorUsdc: usd(20.5) });
+    expect(await crank()).toMatchObject({ body: { action: "none", message: "The prize pot is empty." } });
+    expect(s.sendAndConfirm).not.toHaveBeenCalled();
+
+    vi.resetModules();
+    s = setup(makePool(BigInt(1), { prizePot: BigInt(0) }), { sponsorUsdc: usd(21), after: { status: "drawing" } });
+    expect(await crank()).toMatchObject({ body: { action: "start_draw", sponsored: usd(1).toString() } });
+  });
+
   it("serves other circles only when they use the app's mint", async () => {
     const s = setup(makePool(BigInt(7), { mint: key().toBase58() }));
     expect(await crank("http://localhost/api/crank?pool=7")).toMatchObject({ status: 409, body: { code: "FOREIGN_MINT" } });
     expect(s.sendAndConfirm).not.toHaveBeenCalled();
   });
+
+  it("pays the sponsor prize from FAUCET_SECRET_KEY when it is set; the relayer still pays the fee", async () => {
+    const s = setup(makePool(BigInt(1), { prizePot: BigInt(0) }), { after: { status: "drawing" }, separateFaucet: true });
+    expect(await crank()).toMatchObject({ status: 200, body: { action: "start_draw", sponsored: usd(1).toString() } });
+    const [, ixs, signers] = s.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[], Keypair[]];
+    expect(discs(ixs)).toEqual([anchorDisc("fund_prize"), anchorDisc("start_draw")]);
+    // fund_prize's first account is the funder: the faucet signs, and its own test dollars pay the prize.
+    expect(ixs[0].keys[0]).toMatchObject({ isSigner: true });
+    expect(ixs[0].keys[0].pubkey.equals(s.faucet.publicKey)).toBe(true);
+    const ata = (owner: PublicKey) => getAssociatedTokenAddressSync(ENV_USDC_MINT, owner);
+    expect(ixs[0].keys.some((k) => k.pubkey.equals(ata(s.faucet.publicKey)))).toBe(true);
+    expect(ixs[0].keys.some((k) => k.pubkey.equals(ata(s.relayer.publicKey)))).toBe(false);
+    expect(signers.map((k) => k.publicKey.toBase58())).toEqual([s.relayer.publicKey.toBase58(), s.faucet.publicKey.toBase58()]);
+  });
+
+  it("still adds the prize when every dollar is new: start_draw postpones, and the prize waits for the next draw", async () => {
+    const fresh = makePool(BigInt(1), {
+      prizePot: BigInt(0),
+      savers: [{ owner: key().toBase58(), balance: usd(5), totalWon: BigInt(0), fresh: usd(5), managed: true }],
+    });
+    const s = setup(fresh, { after: { status: "open", prizePot: usd(1), nextDrawAt: 4_000_000_000 } });
+    expect(await crank()).toMatchObject({ status: 200, body: { action: "postponed", sponsored: usd(1).toString(), nextDrawAt: 4_000_000_000 } });
+    expect(discs((s.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[]])[1])).toEqual([
+      anchorDisc("fund_prize"),
+      anchorDisc("start_draw"),
+    ]);
+  });
+
+  it("right after a featured draw, funds the next prize", async () => {
+    const drawing = makePool(BigInt(1), { status: "drawing", targetSlot: BigInt(900), snapshotTotal: usd(5) });
+    const s = setup(drawing, { after: { status: "open", prizePot: BigInt(0), round: 4 } });
+    expect(await crank()).toMatchObject({ status: 200, body: { action: "draw", round: 4, sponsored: usd(1).toString() } });
+    expect(s.sendAndConfirm.mock.calls.map((c) => discs((c as [unknown, TransactionInstruction[]])[1]))).toEqual([
+      [anchorDisc("draw")],
+      [anchorDisc("fund_prize")],
+    ]);
+  });
+
+  it("pays other circles' draws down to the relayer's 0.3 SOL reserve", async () => {
+    const drawing = makePool(BigInt(7), { status: "drawing", targetSlot: BigInt(900), snapshotTotal: usd(5) });
+    let s = setup(drawing, { relayerLamports: 0.4 * LAMPORTS_PER_SOL });
+    expect(await crank("http://localhost/api/crank?pool=7")).toMatchObject({ status: 200, body: { action: "draw" } });
+    expect(s.sendAndConfirm).toHaveBeenCalledTimes(1);
+
+    vi.resetModules();
+    s = setup(drawing, { relayerLamports: 0.29 * LAMPORTS_PER_SOL });
+    expect(await crank("http://localhost/api/crank?pool=7")).toMatchObject({ status: 503, body: { code: "CRANK_BUDGET" } });
+    expect(s.sendAndConfirm).not.toHaveBeenCalled();
+  });
 });
 
 describe("server keys", () => {
+  it("uses FAUCET_SECRET_KEY for the faucet when it is set, and the relayer otherwise", async () => {
+    const relayer = liveEnv();
+    let env = await import("./env");
+    expect(env.getFaucet()?.publicKey.toBase58()).toBe(relayer.publicKey.toBase58());
+
+    vi.resetModules();
+    const faucet = Keypair.generate();
+    process.env.FAUCET_SECRET_KEY = JSON.stringify(Array.from(faucet.secretKey));
+    env = await import("./env");
+    expect(env.getFaucet()?.publicKey.toBase58()).toBe(faucet.publicKey.toBase58());
+    expect(env.getRelayer()?.publicKey.toBase58()).toBe(relayer.publicKey.toBase58());
+
+    // A malformed faucet key falls back to the relayer, and only a fixed message is logged.
+    vi.resetModules();
+    process.env.FAUCET_SECRET_KEY = "[211,212,213]";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    env = await import("./env");
+    expect(env.getFaucet()?.publicKey.toBase58()).toBe(relayer.publicKey.toBase58());
+    const logged = log.mock.calls.flat().join(" ");
+    expect(logged).toMatch(/FAUCET_SECRET_KEY is invalid/);
+    expect(logged).not.toMatch(/21[123]/);
+  });
+
   it("never logs a malformed secret key", async () => {
     process.env.RELAYER_SECRET_KEY = "[201,202,203,x]";
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

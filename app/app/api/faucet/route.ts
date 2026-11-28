@@ -1,24 +1,28 @@
 /**
  * POST /api/faucet: send demo test dollars (devnet USDC) to an address.
  *   Content-Type: application/json
- *   body: { address: string, sol?: boolean, pool?: string (circle id whose page asks; default NEXT_PUBLIC_POOL_ID) }
+ *   body: { address: string, sol?: boolean, pool?: string (circle id whose page asks; default NEXT_PUBLIC_POOL_ID),
+ *           mint?: string (optional; must be the app's mint) }
  *
  * Sends from the faucet wallet (FAUCET_SECRET_KEY, defaults to the relayer):
  * mints when the faucet is the mint authority (a mock mint), otherwise
  * transfers from its own token account, which must be pre-funded (for Circle's
  * devnet USDC, from faucet.circle.com). With `sol: true` (Phantom savers) it
- * also tops up a little SOL for fees and for creating a circle.
+ * also tops up 0.05 SOL, for fees and for creating a circle, to a wallet that
+ * has less than 0.01 SOL.
  *
- * Only the app's own test dollars: the featured circle's mint, or
- * NEXT_PUBLIC_USDC_MINT for other circles. A circle with any other mint is
- * refused, because anyone can create a mint whose authority is the faucet's
- * public key and would get unlimited mints (and the faucet's SOL) through it.
+ * Only the app's own test dollars, NEXT_PUBLIC_USDC_MINT. Any other mint is
+ * refused with 400: a `mint` in the body, or a circle (the featured one
+ * included) whose pool uses another mint. Anyone can create a mint whose
+ * authority is the faucet's public key and would otherwise get unlimited mints
+ * (and the faucet's SOL) through it.
  *
  * Every grant costs the faucet SOL (about 0.002 for a new token account, plus
  * fees and the optional top-up), so it is bounded per server instance: one
  * grant per address every 10 minutes, 5 an hour per IP, 40 an hour in total,
- * and 10 SOL top-ups an hour. It also keeps a SOL floor; when the faucet is the
- * relayer, that floor protects Google savers' withdrawals and the draws.
+ * and 10 SOL top-ups an hour. It also keeps SOL floors (faucetFloors in
+ * lib/server/env.ts); when the faucet is the relayer, they sit above the
+ * relayer's reserve, which pays for Google savers' withdrawals and the draws.
  */
 import {
   createAssociatedTokenAccountIdempotentInstruction,
@@ -32,8 +36,8 @@ import { isMockMode } from "@/lib/config";
 import { USDC_UNIT } from "@/lib/constants";
 import { ENV_USDC_MINT, fetchPool, fetchTokenBalance } from "@/lib/program";
 import { sendAndConfirm, serverConnection } from "@/lib/server/chain";
-import { circleFromParam, usesAppMint } from "@/lib/server/circle";
-import { getFaucet, getRelayer, serverEnv } from "@/lib/server/env";
+import { circleFromParam } from "@/lib/server/circle";
+import { faucetFloors, getFaucet, getRelayer, serverEnv } from "@/lib/server/env";
 import { clientIp, errorResponse, fail, json, rateLimit, readJson, refundRateLimit, requireJson, takeLimits } from "@/lib/server/http";
 
 export const runtime = "nodejs";
@@ -48,11 +52,12 @@ const SOL_TOP_UP_BELOW = Math.round(0.01 * LAMPORTS_PER_SOL);
 const GRANTS_PER_HOUR = 40;
 const SOL_TOP_UPS_PER_HOUR = 10;
 
-/** The faucet's SOL floors: refuse below `min`; add SOL top-ups only above `topUps`. */
-function floors(sharedWithRelayer: boolean): { min: number; topUps: number } {
-  return sharedWithRelayer
-    ? { min: 1 * LAMPORTS_PER_SOL, topUps: 2 * LAMPORTS_PER_SOL }
-    : { min: Math.round(0.05 * LAMPORTS_PER_SOL), topUps: Math.round(0.5 * LAMPORTS_PER_SOL) };
+const OTHER_MINT_MESSAGE = "The faucet only hands out LuckySave's test dollars, so it can't help with this one.";
+
+/** True when `raw` names a mint other than the app's (missing or empty names none). */
+function asksForAnotherMint(raw: unknown): boolean {
+  if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) return false;
+  return typeof raw !== "string" || raw.trim() !== ENV_USDC_MINT.toBase58();
 }
 
 export async function POST(req: Request) {
@@ -64,6 +69,7 @@ export async function POST(req: Request) {
   const body = await readJson(req);
   const circle = circleFromParam(body?.pool);
   if (!circle) return fail(400, "That circle id isn't valid.");
+  if (asksForAnotherMint(body?.mint)) return fail(400, OTHER_MINT_MESSAGE, { code: "FOREIGN_MINT" });
   let recipient: PublicKey;
   try {
     recipient = new PublicKey(String(body?.address ?? ""));
@@ -90,15 +96,15 @@ export async function POST(req: Request) {
   try {
     const connection = serverConnection();
     const pool = isMockMode ? null : await fetchPool(connection, circle.address).catch(() => null);
-    if (pool && !usesAppMint(circle, pool)) {
+    // Only the app's mint, in every circle: the featured circle's pool must use it too.
+    if (pool && pool.mint !== ENV_USDC_MINT.toBase58()) {
       giveBack();
-      return fail(400, "This circle doesn't use LuckySave's test dollars, so the faucet can't help here.");
+      return fail(400, "This circle doesn't use LuckySave's test dollars, so the faucet can't help here.", { code: "FOREIGN_MINT" });
     }
-    // The featured circle's own mint (it may be a mock mint); otherwise the app's.
-    const mint = pool && circle.featured ? new PublicKey(pool.mint) : ENV_USDC_MINT;
+    const mint = ENV_USDC_MINT;
 
     const relayer = getRelayer();
-    const floor = floors(relayer !== null && relayer.publicKey.equals(faucet.publicKey));
+    const floor = faucetFloors(relayer !== null && relayer.publicKey.equals(faucet.publicKey));
     const [faucetLamports, held] = await Promise.all([
       connection.getBalance(faucet.publicKey, "confirmed"),
       fetchTokenBalance(connection, recipient, mint),
