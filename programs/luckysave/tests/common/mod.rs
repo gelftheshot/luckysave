@@ -324,7 +324,12 @@ impl Env {
     // `*_ix` builds an instruction (to bundle several in one transaction with
     // `send_ixs`); the plain method sends it alone, signed by the obvious key.
 
-    pub fn send_ixs(&mut self, ixs: &[Instruction], payer: &Keypair, signers: &[&Keypair]) -> TxResult {
+    pub fn send_ixs(
+        &mut self,
+        ixs: &[Instruction],
+        payer: &Keypair,
+        signers: &[&Keypair],
+    ) -> TxResult {
         send(&mut self.svm, ixs, payer, signers)
     }
 
@@ -576,7 +581,8 @@ impl Env {
         relayer: Option<Pubkey>,
         next_draw_at: Option<i64>,
     ) -> TxResult {
-        let ix = self.update_settings_ix(&signer.pubkey(), draw_interval_secs, relayer, next_draw_at);
+        let ix =
+            self.update_settings_ix(&signer.pubkey(), draw_interval_secs, relayer, next_draw_at);
         send(&mut self.svm, &[ix], signer, &[signer])
     }
 

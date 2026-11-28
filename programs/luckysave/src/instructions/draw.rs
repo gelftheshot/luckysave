@@ -108,9 +108,7 @@ pub fn handle_draw(ctx: Context<Draw>) -> Result<()> {
     pool.last_winner = winner;
     pool.last_prize = prize;
     // Saturating: a finished draw must always reopen the pool.
-    pool.next_draw_at = clock
-        .unix_timestamp
-        .saturating_add(pool.draw_interval_secs);
+    pool.next_draw_at = clock.unix_timestamp.saturating_add(pool.draw_interval_secs);
     pool.status = PoolStatus::Open;
     let target_slot = pool.target_slot;
 

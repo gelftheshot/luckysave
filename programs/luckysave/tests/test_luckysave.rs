@@ -71,7 +71,10 @@ fn verify_record(env: &Env, record: &DrawRecord) {
     let random: [u8; 32] = hasher.finalize().into();
     assert_eq!(record.random, random);
     let total: u64 = record.savers.iter().map(|s| s.balance).sum();
-    assert_eq!(total, record.snapshot_total, "snapshot must sum to snapshot_total");
+    assert_eq!(
+        total, record.snapshot_total,
+        "snapshot must sum to snapshot_total"
+    );
     let ticket = u64::from_le_bytes(random[..8].try_into().unwrap()) % total;
     assert_eq!(record.ticket, ticket);
     let mut running = 0u64;
@@ -909,5 +912,516 @@ fn pool_full_at_64_savers_and_a_full_draw_fits_the_compute_budget() {
         record.ticket,
         compute_ticket(&record.random, record.snapshot_total).unwrap()
     );
+    env.assert_invariants();
+}
+
+// ------------------------------------------- security review: draw schedule
+
+#[test]
+fn initialize_pool_rejects_out_of_range_draw_intervals() {
+    let mut env = Env::without_pool();
+    let authority = env.authority();
+    let relayer = env.relayer.pubkey();
+    for bad in [
+        i64::MIN,
+        -3_600,
+        0,
+        1,
+        MIN_DRAW_INTERVAL_SECS - 1,
+        MAX_DRAW_INTERVAL_SECS + 1,
+        i64::MAX,
+    ] {
+        assert_error(
+            env.initialize_pool(&authority, POOL_ID, bad, relayer),
+            LuckySaveError::InvalidDrawInterval,
+        );
+    }
+    assert!(env.svm.get_account(&env.pool).is_none());
+
+    // Both bounds are inclusive.
+    assert_ok(env.initialize_pool(&authority, POOL_ID, MIN_DRAW_INTERVAL_SECS, relayer));
+    assert_ok(env.initialize_pool(&authority, 2, MAX_DRAW_INTERVAL_SECS, relayer));
+    let longest: Pool = env.fetch(&pool_address(2));
+    assert_eq!(longest.draw_interval_secs, MAX_DRAW_INTERVAL_SECS);
+    assert_eq!(longest.next_draw_at, START_TS + MAX_DRAW_INTERVAL_SECS);
+}
+
+#[test]
+fn update_settings_rejects_out_of_range_schedules() {
+    let mut env = Env::new();
+    let authority = env.authority();
+    for bad in [
+        i64::MIN,
+        -3_600,
+        0,
+        MIN_DRAW_INTERVAL_SECS - 1,
+        MAX_DRAW_INTERVAL_SECS + 1,
+        i64::MAX,
+    ] {
+        assert_error(
+            env.update_settings(&authority, Some(bad), None, None),
+            LuckySaveError::InvalidDrawInterval,
+        );
+    }
+    let latest = START_TS + MAX_DRAW_INTERVAL_SECS;
+    for bad in [latest + 1, i64::MAX] {
+        assert_error(
+            env.update_settings(&authority, None, None, Some(bad)),
+            LuckySaveError::NextDrawTooFar,
+        );
+    }
+    let pool = env.pool_state();
+    assert_eq!(pool.draw_interval_secs, DRAW_INTERVAL_SECS);
+    assert_eq!(pool.next_draw_at, START_TS + DRAW_INTERVAL_SECS);
+
+    // The bounds are inclusive, and a past time still makes the draw due now.
+    assert_ok(env.update_settings(&authority, Some(MAX_DRAW_INTERVAL_SECS), None, Some(latest)));
+    assert_eq!(env.pool_state().next_draw_at, latest);
+    assert_ok(env.update_settings(&authority, Some(MIN_DRAW_INTERVAL_SECS), None, Some(0)));
+    let pool = env.pool_state();
+    assert_eq!(pool.draw_interval_secs, MIN_DRAW_INTERVAL_SECS);
+    assert_eq!(pool.next_draw_at, 0);
+}
+
+#[test]
+fn a_finished_draw_cannot_be_restarted_in_the_same_transaction() {
+    // The reviewers' griefing loop needed an interval <= 0: one transaction of
+    // [draw, fund_prize(1), start_draw] left the pool Drawing, so withdrawals
+    // always failed. With the shortest allowed interval the restart fails.
+    let (mut env, alice) = env_ready_to_draw();
+    let authority = env.authority();
+    assert_ok(env.update_settings(&authority, Some(MIN_DRAW_INTERVAL_SECS), None, None));
+    assert_ok(env.start_draw(&alice));
+    let target = env.pool_state().target_slot;
+    env.set_slot(target + 2);
+    env.set_slot_hashes(&slot_entries((target - 2)..=(target + 1)));
+
+    let ixs = [
+        env.draw_ix(&alice.pubkey(), 1, &SLOT_HASHES_SYSVAR_ID),
+        env.fund_prize_ix(&alice.pubkey(), 1),
+        env.start_draw_ix(),
+    ];
+    assert_error(
+        env.send_ixs(&ixs, &alice, &[&alice]),
+        LuckySaveError::DrawNotReady,
+    );
+    assert_eq!(env.pool_state().status, PoolStatus::Drawing);
+
+    // The draw on its own reopens the pool for at least the minimum interval.
+    assert_ok(env.draw(&alice));
+    let now = env.clock().unix_timestamp;
+    let pool = env.pool_state();
+    assert_eq!(pool.status, PoolStatus::Open);
+    assert_eq!(pool.next_draw_at, now + MIN_DRAW_INTERVAL_SECS);
+    assert_ok(env.fund_prize(&alice, 1));
+    assert_error(env.start_draw(&alice), LuckySaveError::DrawNotReady);
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 6 * USDC));
+    env.assert_invariants();
+}
+
+#[test]
+fn a_draw_completes_with_the_longest_interval() {
+    // The reviewers' freeze: update_settings(i64::MAX) during a draw made
+    // `draw` overflow, so the pool stayed Drawing and principal was frozen.
+    let (mut env, alice) = env_ready_to_draw();
+    let authority = env.authority();
+    assert_ok(env.start_draw(&alice));
+    assert_error(
+        env.update_settings(&authority, Some(i64::MAX), None, Some(0)),
+        LuckySaveError::InvalidDrawInterval,
+    );
+    assert_ok(env.update_settings(&authority, Some(MAX_DRAW_INTERVAL_SECS), None, None));
+
+    let (_, record) = complete_draw(&mut env, &alice);
+    assert_eq!(record.winner, alice.pubkey());
+    let now = env.clock().unix_timestamp;
+    let pool = env.pool_state();
+    assert_eq!(pool.status, PoolStatus::Open);
+    assert_eq!(pool.next_draw_at, now + MAX_DRAW_INTERVAL_SECS);
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 6 * USDC));
+    env.assert_invariants();
+}
+
+// --------------------------------------------- security review: relayer power
+
+#[test]
+fn relayer_cannot_withdraw_wallet_savers_even_when_the_authority_is_the_relayer() {
+    let mut env = Env::new();
+    let relayer = env.relayer();
+    let authority = env.authority();
+    let alice = env.new_user(100 * USDC);
+    let bob = env.new_user(100 * USDC);
+    assert_ok(env.deposit(&alice, 60 * USDC));
+    assert_ok(env.deposit(&bob, 40 * USDC));
+    assert!(!env.saver(&alice.pubkey()).unwrap().managed);
+    assert!(!env.saver(&bob.pubkey()).unwrap().managed);
+    assert_error(
+        env.withdraw(&relayer, &alice.pubkey(), 60 * USDC),
+        LuckySaveError::Unauthorized,
+    );
+
+    // The reviewers' attack: the authority stakes the minimum, then in one
+    // transaction makes itself relayer, makes the draw due, force-withdraws
+    // every other saver and starts the draw so that it is the only entrant.
+    env.mint_to(&authority.pubkey(), 10 * USDC);
+    assert_ok(env.deposit(&authority, MIN_DEPOSIT));
+    assert_ok(env.fund_prize(&authority, 5 * USDC));
+    let (alice_ata, bob_ata) = (env.ata(&alice.pubkey()), env.ata(&bob.pubkey()));
+    let ixs = [
+        env.update_settings_ix(&authority.pubkey(), None, Some(authority.pubkey()), Some(0)),
+        env.withdraw_ix(&authority.pubkey(), &alice.pubkey(), &alice_ata, 60 * USDC),
+        env.withdraw_ix(&authority.pubkey(), &bob.pubkey(), &bob_ata, 40 * USDC),
+        env.start_draw_ix(),
+    ];
+    assert_error(
+        env.send_ixs(&ixs, &authority, &[&authority]),
+        LuckySaveError::Unauthorized,
+    );
+    let pool = env.pool_state();
+    assert_eq!(pool.status, PoolStatus::Open);
+    assert_eq!(pool.relayer, relayer.pubkey());
+    assert_eq!(env.balance_of(&alice.pubkey()), Some(60 * USDC));
+    assert_eq!(env.balance_of(&bob.pubkey()), Some(40 * USDC));
+
+    // Even as the relayer, the authority cannot touch wallet savers.
+    assert_ok(env.update_settings(&authority, None, Some(authority.pubkey()), None));
+    assert_error(
+        env.withdraw(&authority, &bob.pubkey(), 40 * USDC),
+        LuckySaveError::Unauthorized,
+    );
+    // The owners still can.
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 60 * USDC));
+    assert_eq!(env.token_balance(&alice_ata), 100 * USDC);
+    env.assert_invariants();
+}
+
+#[test]
+fn only_savers_created_by_a_credit_are_managed() {
+    let mut env = Env::new();
+    let relayer = env.relayer();
+    let sender = env.new_user(100 * USDC);
+
+    // A Pollar saver: created by credit_deposit, so the relayer may act for it.
+    let pollar = Keypair::new().pubkey();
+    env.transfer_to_vault(&sender, 3 * USDC);
+    assert_ok(env.credit_deposit(&relayer, &pollar, 3 * USDC, [1; 32]));
+    assert!(env.saver(&pollar).unwrap().managed);
+    env.transfer_to_vault(&sender, USDC);
+    assert_ok(env.credit_deposit(&relayer, &pollar, USDC, [2; 32]));
+    assert!(env.saver(&pollar).unwrap().managed);
+    assert_ok(env.withdraw(&relayer, &pollar, USDC));
+    assert_eq!(env.balance_of(&pollar), Some(3 * USDC));
+
+    // A wallet saver who is also credited stays theirs alone.
+    let dave = env.new_user(10 * USDC);
+    assert_ok(env.deposit(&dave, 2 * USDC));
+    env.transfer_to_vault(&sender, USDC);
+    assert_ok(env.credit_deposit(&relayer, &dave.pubkey(), USDC, [3; 32]));
+    assert!(!env.saver(&dave.pubkey()).unwrap().managed);
+    assert_error(
+        env.withdraw(&relayer, &dave.pubkey(), USDC),
+        LuckySaveError::Unauthorized,
+    );
+
+    // Crediting a wallet user's address before their first deposit does not
+    // give the relayer power over them: a deposit signed by the owner makes
+    // the entry theirs alone.
+    let carol = env.new_user(10 * USDC);
+    env.transfer_to_vault(&sender, USDC);
+    assert_ok(env.credit_deposit(&relayer, &carol.pubkey(), USDC, [4; 32]));
+    assert!(env.saver(&carol.pubkey()).unwrap().managed);
+    assert_ok(env.deposit(&carol, 5 * USDC));
+    assert!(!env.saver(&carol.pubkey()).unwrap().managed);
+    assert_error(
+        env.withdraw(&relayer, &carol.pubkey(), 6 * USDC),
+        LuckySaveError::Unauthorized,
+    );
+    assert_ok(env.withdraw(&carol, &carol.pubkey(), 6 * USDC));
+    assert_eq!(env.token_balance(&env.ata(&carol.pubkey())), 11 * USDC);
+    env.assert_invariants();
+}
+
+// ------------------------------------------------- security review: dust
+
+#[test]
+fn withdrawals_cannot_leave_dust_behind() {
+    let mut env = Env::new();
+    let relayer = env.relayer();
+    let alice = env.new_user(10 * USDC);
+    assert_ok(env.deposit(&alice, 3 * USDC));
+
+    // The reviewers' pool-filling attack kept each slot with 1 base unit.
+    assert_error(
+        env.withdraw(&alice, &alice.pubkey(), 3 * USDC - 1),
+        LuckySaveError::RemainderTooSmall,
+    );
+    assert_error(
+        env.withdraw(&alice, &alice.pubkey(), 2 * USDC + 1),
+        LuckySaveError::RemainderTooSmall,
+    );
+    assert_eq!(env.balance_of(&alice.pubkey()), Some(3 * USDC));
+
+    // Leaving exactly the minimum, or nothing, is fine.
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 2 * USDC));
+    assert_eq!(env.balance_of(&alice.pubkey()), Some(MIN_DEPOSIT));
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), MIN_DEPOSIT));
+    assert_eq!(env.balance_of(&alice.pubkey()), None);
+    assert!(env.pool_state().savers.is_empty());
+
+    // The same rule applies when the relayer withdraws for a managed saver.
+    let pollar = Keypair::new().pubkey();
+    env.transfer_to_vault(&alice, 2 * USDC);
+    assert_ok(env.credit_deposit(&relayer, &pollar, 2 * USDC, [1; 32]));
+    assert_error(
+        env.withdraw(&relayer, &pollar, 2 * USDC - 1),
+        LuckySaveError::RemainderTooSmall,
+    );
+    assert_ok(env.withdraw(&relayer, &pollar, 2 * USDC));
+    assert_eq!(env.token_balance(&env.ata(&pollar)), 2 * USDC);
+    env.assert_invariants();
+}
+
+// ------------------------------------- security review: just-in-time money
+
+#[test]
+fn a_deposit_made_since_the_last_draw_does_not_count_in_the_next_one() {
+    let mut env = Env::new();
+    let alice = env.new_user(100 * USDC);
+    let whale = env.new_user(10_000 * USDC);
+    let funder = env.new_user(100 * USDC);
+
+    // Round 0: there is no earlier draw to hold money through, so every
+    // deposit counts in draw 1.
+    assert_ok(env.deposit(&alice, 10 * USDC));
+    assert_eq!(env.saver(&alice.pubkey()).unwrap().fresh, 0);
+    assert_ok(env.fund_prize(&funder, USDC));
+    let first = run_round(&mut env, &funder);
+    assert_eq!(first.winner, alice.pubkey());
+    // The compounded prize is held money, not fresh.
+    let saver = env.saver(&alice.pubkey()).unwrap();
+    assert_eq!((saver.balance, saver.fresh), (11 * USDC, 0));
+
+    // The reviewers' attack: at the draw time, a whale deposits and starts the
+    // draw in one transaction, then withdraws right after the draw.
+    assert_ok(env.fund_prize(&funder, 5 * USDC));
+    let next_draw_at = env.pool_state().next_draw_at;
+    env.set_time(next_draw_at);
+    let ixs = [
+        env.deposit_ix(&whale.pubkey(), 10_000 * USDC),
+        env.start_draw_ix(),
+    ];
+    let meta = assert_ok(env.send_ixs(&ixs, &whale, &[&whale]));
+    let pool = env.pool_state();
+    assert_eq!(pool.status, PoolStatus::Drawing);
+    // Only money held through draw 1 counts.
+    assert_eq!(pool.snapshot_total, 11 * USDC);
+    assert_eq!(events::<DrawStarted>(&meta)[0].snapshot_total, 11 * USDC);
+    let saver = env.saver(&whale.pubkey()).unwrap();
+    assert_eq!(
+        (saver.balance, saver.fresh, saver.draw_weight()),
+        (10_000 * USDC, 10_000 * USDC, 0)
+    );
+    env.assert_invariants();
+
+    // The whale holds no tickets, so Alice wins whatever the slot hash. The
+    // record stores the weights the draw used, so the app's verifier
+    // reproduces it unchanged.
+    let (_, record) = complete_draw(&mut env, &whale);
+    assert_eq!(record.round, 2);
+    assert_eq!(record.winner, alice.pubkey());
+    assert_eq!(record.prize, 5 * USDC);
+    let weights: Vec<(Pubkey, u64)> = record.savers.iter().map(|s| (s.owner, s.balance)).collect();
+    assert_eq!(
+        weights,
+        vec![(alice.pubkey(), 11 * USDC), (whale.pubkey(), 0)]
+    );
+    verify_record(&env, &record);
+
+    // After the draw the whale's money counts from the next draw on; leaving
+    // now returns exactly what it put in.
+    assert_eq!(env.saver(&whale.pubkey()).unwrap().fresh, 0);
+    assert_ok(env.withdraw(&whale, &whale.pubkey(), 10_000 * USDC));
+    assert_eq!(env.token_balance(&env.ata(&whale.pubkey())), 10_000 * USDC);
+    assert_eq!(env.balance_of(&alice.pubkey()), Some(16 * USDC));
+    env.assert_invariants();
+}
+
+#[test]
+fn credits_are_fresh_and_withdrawals_take_fresh_money_first() {
+    let mut env = Env::new();
+    let relayer = env.relayer();
+    let alice = env.new_user(100 * USDC);
+    let funder = env.new_user(100 * USDC);
+    let pollar = Keypair::new().pubkey();
+    assert_ok(env.deposit(&alice, 10 * USDC));
+    env.transfer_to_vault(&funder, 4 * USDC);
+    assert_ok(env.credit_deposit(&relayer, &pollar, 4 * USDC, [1; 32]));
+    assert_ok(env.fund_prize(&funder, USDC));
+    run_round(&mut env, &funder);
+    let held_alice = env.balance_of(&alice.pubkey()).unwrap();
+    let held_pollar = env.balance_of(&pollar).unwrap();
+    assert_eq!(held_alice + held_pollar, 15 * USDC);
+
+    // Credited money after the first draw is fresh too.
+    env.transfer_to_vault(&funder, 2 * USDC);
+    assert_ok(env.credit_deposit(&relayer, &pollar, 2 * USDC, [2; 32]));
+    let saver = env.saver(&pollar).unwrap();
+    assert_eq!((saver.fresh, saver.draw_weight()), (2 * USDC, held_pollar));
+
+    // Fresh money leaves first, so a withdrawal never costs more weight than needed.
+    assert_ok(env.deposit(&alice, 5 * USDC));
+    let saver = env.saver(&alice.pubkey()).unwrap();
+    assert_eq!(
+        (saver.balance, saver.fresh),
+        (held_alice + 5 * USDC, 5 * USDC)
+    );
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 3 * USDC));
+    let saver = env.saver(&alice.pubkey()).unwrap();
+    assert_eq!(
+        (saver.balance, saver.fresh),
+        (held_alice + 2 * USDC, 2 * USDC)
+    );
+    assert_eq!(saver.draw_weight(), held_alice);
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 4 * USDC));
+    let saver = env.saver(&alice.pubkey()).unwrap();
+    assert_eq!((saver.balance, saver.fresh), (held_alice - 2 * USDC, 0));
+    assert_eq!(saver.draw_weight(), held_alice - 2 * USDC);
+    let pool = env.pool_state();
+    assert_eq!(
+        pool.total_draw_weight().unwrap(),
+        held_alice - 2 * USDC + held_pollar
+    );
+    env.assert_invariants();
+
+    // The next draw is weighted by exactly that, then nothing is fresh.
+    assert_ok(env.fund_prize(&funder, USDC));
+    let record = run_round(&mut env, &funder);
+    assert_eq!(record.snapshot_total, held_alice - 2 * USDC + held_pollar);
+    verify_record(&env, &record);
+    assert!(env.pool_state().savers.iter().all(|s| s.fresh == 0));
+    env.assert_invariants();
+}
+
+#[test]
+fn a_draw_with_no_held_money_is_postponed_instead_of_blocked() {
+    let mut env = Env::new();
+    let alice = env.new_user(100 * USDC);
+    let bob = env.new_user(100 * USDC);
+    let funder = env.new_user(100 * USDC);
+    assert_ok(env.deposit(&alice, 10 * USDC));
+    assert_ok(env.fund_prize(&funder, USDC));
+    run_round(&mut env, &funder);
+
+    // Everyone who held money through draw 1 leaves; Bob arrives after it.
+    assert_ok(env.withdraw(&alice, &alice.pubkey(), 11 * USDC));
+    assert_ok(env.deposit(&bob, 5 * USDC));
+    assert_ok(env.fund_prize(&funder, 2 * USDC));
+    let pool = env.pool_state();
+    assert_eq!(pool.total_draw_weight().unwrap(), 0);
+    let next_draw_at = pool.next_draw_at;
+    env.set_time(next_draw_at);
+
+    // Failing would block every later draw (fresh money only matures when a
+    // draw completes), so start_draw postpones by one interval instead and
+    // makes Bob's money count.
+    let meta = assert_ok(env.start_draw(&funder));
+    let pool = env.pool_state();
+    assert_eq!(pool.status, PoolStatus::Open);
+    assert_eq!(pool.round, 1);
+    assert_eq!(pool.prize_pot, 2 * USDC);
+    assert_eq!(pool.next_draw_at, next_draw_at + DRAW_INTERVAL_SECS);
+    assert_eq!(env.saver(&bob.pubkey()).unwrap().fresh, 0);
+    assert!(events::<DrawStarted>(&meta).is_empty());
+    let postponed = events::<DrawPostponed>(&meta);
+    assert_eq!(postponed.len(), 1);
+    assert_eq!(postponed[0].round_next, 2);
+    assert_eq!(postponed[0].next_draw_at, next_draw_at + DRAW_INTERVAL_SECS);
+    assert_error(env.start_draw(&funder), LuckySaveError::DrawNotReady);
+
+    // Money arriving now must still wait a full draw.
+    let whale = env.new_user(1_000 * USDC);
+    assert_ok(env.deposit(&whale, 1_000 * USDC));
+    let record = run_round(&mut env, &funder);
+    assert_eq!(record.round, 2);
+    assert_eq!(record.snapshot_total, 5 * USDC);
+    assert_eq!(record.winner, bob.pubkey());
+    verify_record(&env, &record);
+    env.assert_invariants();
+}
+
+// ------------------------------------------- security review: stuck payments
+
+#[test]
+fn sweep_unallocated_moves_stuck_payments_into_the_prize_pot() {
+    let mut env = Env::new();
+    let relayer = env.relayer();
+    let authority = env.authority();
+    let alice = env.new_user(10 * USDC);
+    assert_ok(env.deposit(&alice, 5 * USDC));
+    assert_ok(env.fund_prize(&alice, USDC));
+
+    // A Pollar payment below the minimum reached the vault but can never be credited.
+    let pollar = env.new_user(10 * USDC);
+    let stuck = MIN_DEPOSIT / 2;
+    env.transfer_to_vault(&pollar, stuck);
+    assert_error(
+        env.credit_deposit(&relayer, &pollar.pubkey(), stuck, [1; 32]),
+        LuckySaveError::AmountTooSmall,
+    );
+
+    // Only the authority may sweep, and never more than what is unallocated:
+    // principal and the prize pot cannot be touched.
+    assert_error(
+        env.sweep_unallocated(&relayer, stuck),
+        LuckySaveError::Unauthorized,
+    );
+    assert_error(
+        env.sweep_unallocated(&pollar, stuck),
+        LuckySaveError::Unauthorized,
+    );
+    assert_error(
+        env.sweep_unallocated(&authority, stuck + 1),
+        LuckySaveError::UnallocatedFundsMissing,
+    );
+    assert_error(
+        env.sweep_unallocated(&authority, 0),
+        LuckySaveError::AmountTooSmall,
+    );
+
+    let vault_before = env.vault_balance();
+    let meta = assert_ok(env.sweep_unallocated(&authority, stuck));
+    let pool = env.pool_state();
+    assert_eq!(pool.prize_pot, USDC + stuck);
+    assert_eq!(pool.total_principal, 5 * USDC);
+    assert_eq!(
+        env.vault_balance(),
+        vault_before,
+        "nothing leaves the vault"
+    );
+    assert_eq!(env.vault_balance(), pool.total_principal + pool.prize_pot);
+    let swept = events::<UnallocatedSwept>(&meta);
+    assert_eq!(swept.len(), 1);
+    assert_eq!(swept[0].by, authority.pubkey());
+    assert_eq!(swept[0].amount, stuck);
+    assert_error(
+        env.sweep_unallocated(&authority, 1),
+        LuckySaveError::UnallocatedFundsMissing,
+    );
+    env.assert_invariants();
+
+    // Not while a draw is in progress (its winner may already be known).
+    env.transfer_to_vault(&pollar, 1);
+    let next_draw_at = env.pool_state().next_draw_at;
+    env.set_time(next_draw_at);
+    assert_ok(env.start_draw(&alice));
+    assert_error(
+        env.sweep_unallocated(&authority, 1),
+        LuckySaveError::DrawInProgress,
+    );
+
+    // The swept money is paid out with the prize.
+    let (_, record) = complete_draw(&mut env, &alice);
+    assert_eq!(record.prize, USDC + stuck);
+    assert_eq!(env.balance_of(&alice.pubkey()), Some(6 * USDC + stuck));
     env.assert_invariants();
 }

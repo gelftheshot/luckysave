@@ -49,9 +49,7 @@ pub fn handle_start_draw(ctx: Context<StartDraw>) -> Result<()> {
         // current savings count from now on: they must stay through that
         // interval to win, which a last-moment deposit would not.
         pool.clear_fresh();
-        pool.next_draw_at = clock
-            .unix_timestamp
-            .saturating_add(pool.draw_interval_secs);
+        pool.next_draw_at = clock.unix_timestamp.saturating_add(pool.draw_interval_secs);
         emit!(DrawPostponed {
             round_next,
             next_draw_at: pool.next_draw_at,

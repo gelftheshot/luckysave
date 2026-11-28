@@ -611,7 +611,8 @@
     {
       "name": "start_draw",
       "docs": [
-        "Freezes the savers and sets the target slot. Permissionless."
+        "Freezes the savers' draw weights and sets the target slot (or postpones",
+        "the draw when no money has been held through a draw yet). Permissionless."
       ],
       "discriminator": [
         71,
@@ -648,6 +649,66 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "sweep_unallocated",
+      "docs": [
+        "Moves unallocated vault funds (payments that can never be credited)",
+        "into the prize pot. Signer: authority."
+      ],
+      "discriminator": [
+        23,
+        141,
+        31,
+        242,
+        132,
+        169,
+        73,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "pool"
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "update_settings",
@@ -719,7 +780,8 @@
     {
       "name": "withdraw",
       "docs": [
-        "Withdraws to the owner's ATA. Signer: the owner, or the relayer for them."
+        "Withdraws to the owner's ATA. Signer: the owner, or the relayer for a",
+        "managed (credited) saver."
       ],
       "discriminator": [
         183,
@@ -745,7 +807,8 @@
           "name": "saver_owner",
           "docs": [
             "the destination ATA, and it must equal `authority_signer` unless the",
-            "signer is the pool's relayer (checked on `pool`)."
+            "signer is the pool's relayer (checked on `pool`) and the saver is",
+            "`managed` (checked in the handler)."
           ]
         },
         {
@@ -933,6 +996,19 @@
       ]
     },
     {
+      "name": "DrawPostponed",
+      "discriminator": [
+        155,
+        242,
+        142,
+        8,
+        110,
+        91,
+        209,
+        74
+      ]
+    },
+    {
       "name": "DrawStarted",
       "discriminator": [
         101,
@@ -956,6 +1032,19 @@
         29,
         92,
         153
+      ]
+    },
+    {
+      "name": "UnallocatedSwept",
+      "discriminator": [
+        168,
+        174,
+        205,
+        130,
+        197,
+        28,
+        229,
+        2
       ]
     },
     {
@@ -1026,7 +1115,7 @@
     {
       "code": 6010,
       "name": "Unauthorized",
-      "msg": "Not authorized: only the account owner, or the pool's relayer acting for them, can do this"
+      "msg": "Not authorized: only the account owner can do this (the pool's relayer may act only for savers it credited), and only the pool authority can change settings"
     },
     {
       "code": 6011,
@@ -1036,7 +1125,7 @@
     {
       "code": 6012,
       "name": "AmountTooSmall",
-      "msg": "Amount too small: the minimum deposit is 0.10 USDC, and other amounts must be above zero"
+      "msg": "Amount too small: the minimum deposit is 1 USDC, and other amounts must be above zero"
     },
     {
       "code": 6013,
@@ -1047,6 +1136,21 @@
       "code": 6014,
       "name": "InvalidSlotHashes",
       "msg": "The SlotHashes sysvar data is invalid"
+    },
+    {
+      "code": 6015,
+      "name": "InvalidDrawInterval",
+      "msg": "The draw interval must be between 60 seconds and 30 days"
+    },
+    {
+      "code": 6016,
+      "name": "NextDrawTooFar",
+      "msg": "The next draw can be scheduled at most 30 days ahead"
+    },
+    {
+      "code": 6017,
+      "name": "RemainderTooSmall",
+      "msg": "A partial withdrawal must leave at least 1 USDC saved: withdraw everything, or leave at least 1 USDC"
     }
   ],
   "types": [
@@ -1153,6 +1257,27 @@
       }
     },
     {
+      "name": "DrawPostponed",
+      "docs": [
+        "`start_draw` found no money that had been saved through a draw (every",
+        "balance was deposited since the last one), so instead of drawing it made",
+        "all current savings count and moved the draw to `next_draw_at`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_next",
+            "type": "u32"
+          },
+          {
+            "name": "next_draw_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "DrawRecord",
       "docs": [
         "PDA `[\"draw\", pool, round.to_le_bytes()]`: everything needed to re-verify a draw."
@@ -1224,7 +1349,9 @@
           {
             "name": "savers",
             "docs": [
-              "Balances at freeze time, in vault order, before the prize was added."
+              "Every saver at freeze time, in vault order, with their draw weight",
+              "(balance minus fresh money, before the prize was added). The weights",
+              "sum to `snapshot_total`; `winner_index` indexes this list."
             ],
             "type": {
               "vec": {
@@ -1277,14 +1404,14 @@
           {
             "name": "authority",
             "docs": [
-              "Admin: may call `update_settings` only."
+              "Admin: may call `update_settings` and `sweep_unallocated` only."
             ],
             "type": "pubkey"
           },
           {
             "name": "relayer",
             "docs": [
-              "Server key: may `credit_deposit` and trigger `withdraw` for a saver."
+              "Server key: may `credit_deposit`, and `withdraw` for managed savers."
             ],
             "type": "pubkey"
           },
@@ -1346,7 +1473,7 @@
           {
             "name": "snapshot_total",
             "docs": [
-              "`total_principal` frozen at `start_draw`."
+              "Sum of the savers' draw weights, frozen at `start_draw`."
             ],
             "type": "u64"
           },
@@ -1419,17 +1546,45 @@
           },
           {
             "name": "balance",
+            "docs": [
+              "Everything this saver can withdraw: deposits plus compounded prizes.",
+              "Always 0 (the entry is then removed) or at least `MIN_DEPOSIT`."
+            ],
             "type": "u64"
           },
           {
             "name": "total_won",
             "type": "u64"
+          },
+          {
+            "name": "fresh",
+            "docs": [
+              "The part of `balance` deposited or credited since the last completed",
+              "draw (always 0 before the first draw). It does not count in the next",
+              "draw; every draw resets it to 0. Withdrawals take fresh money first."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "managed",
+            "docs": [
+              "True when `credit_deposit` created this entry (a Pollar saver, whose",
+              "wallet cannot sign program instructions): the relayer may withdraw for",
+              "it. A deposit signed by the owner clears it. Wallet savers can only be",
+              "withdrawn by their owner."
+            ],
+            "type": "bool"
           }
         ]
       }
     },
     {
       "name": "SaverSnapshot",
+      "docs": [
+        "One saver as the draw saw it. `balance` is the saver's draw weight",
+        "(`Saver::draw_weight`: balance minus fresh money), the number of tickets the",
+        "verifier walks; it sums to `snapshot_total`."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1439,6 +1594,29 @@
           },
           {
             "name": "balance",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UnallocatedSwept",
+      "docs": [
+        "`sweep_unallocated` moved vault funds that no saver could be credited for",
+        "into the prize pot. The money never left the vault."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "by",
+            "docs": [
+              "The pool authority."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
             "type": "u64"
           }
         ]
@@ -1489,6 +1667,15 @@
       "value": "[100, 114, 97, 119]"
     },
     {
+      "name": "MAX_DRAW_INTERVAL_SECS",
+      "docs": [
+        "Longest allowed `draw_interval_secs` (30 days). `update_settings` also",
+        "cannot schedule `next_draw_at` further ahead than this."
+      ],
+      "type": "i64",
+      "value": "2592000"
+    },
+    {
       "name": "MAX_SAVERS",
       "docs": [
         "Maximum number of savers in one pool."
@@ -1499,10 +1686,20 @@
     {
       "name": "MIN_DEPOSIT",
       "docs": [
-        "Minimum deposit: 0.10 USDC (6 decimals)."
+        "Minimum deposit or credit: 1 USDC (6 decimals). A saver's balance is always",
+        "either 0 (entry removed) or at least this much, so filling all 64 slots",
+        "costs at least 64 USDC of locked savings."
       ],
       "type": "u64",
-      "value": "100000"
+      "value": "1000000"
+    },
+    {
+      "name": "MIN_DRAW_INTERVAL_SECS",
+      "docs": [
+        "Shortest allowed `draw_interval_secs` (1 minute)."
+      ],
+      "type": "i64",
+      "value": "60"
     },
     {
       "name": "POOL_SEED",

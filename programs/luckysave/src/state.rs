@@ -56,7 +56,7 @@ pub struct SaverSnapshot {
 #[derive(InitSpace)]
 pub struct Pool {
     pub pool_id: u64,
-    /// Admin: may call `update_settings` only.
+    /// Admin: may call `update_settings` and `sweep_unallocated` only.
     pub authority: Pubkey,
     /// Server key: may `credit_deposit`, and `withdraw` for managed savers.
     pub relayer: Pubkey,

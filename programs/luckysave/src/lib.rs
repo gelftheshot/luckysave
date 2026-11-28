@@ -1,8 +1,9 @@
 //! LuckySave: no-loss prize savings on Solana.
 //!
 //! Savers deposit USDC; the pool's yield funds a prize; a provably fair draw
-//! adds the prize to one saver's balance, weighted by balance. Principal can
-//! always be withdrawn, and only to its owner. See `docs/SPEC.md`.
+//! adds the prize to one saver's balance, weighted by the money they held
+//! since the previous draw. Principal can always be withdrawn, and only to its
+//! owner. See `docs/SPEC.md`.
 
 pub mod constants;
 pub mod error;
