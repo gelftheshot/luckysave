@@ -19,8 +19,8 @@
  *
  * Every grant costs the faucet SOL (about 0.002 for a new token account, plus
  * fees and the optional top-up), so it is bounded per server instance: one
- * grant per address every 10 minutes, 5 an hour per IP, 40 an hour in total,
- * and 10 SOL top-ups an hour. It also keeps SOL floors (faucetFloors in
+ * grant per address every 10 minutes, 20 an hour per IP (judges and venues
+ * share networks), 40 an hour in total, and 10 SOL top-ups an hour. It also keeps SOL floors (faucetFloors in
  * lib/server/env.ts); when the faucet is the relayer, they sit above the
  * relayer's reserve, which pays for Google savers' withdrawals and the draws.
  */
@@ -50,6 +50,8 @@ const SOL_TOP_UP = Math.round(0.05 * LAMPORTS_PER_SOL);
 /** Only a wallet with less than this gets a SOL top-up. */
 const SOL_TOP_UP_BELOW = Math.round(0.01 * LAMPORTS_PER_SOL);
 const GRANTS_PER_HOUR = 40;
+/** Grants per IP an hour: high enough for a team or a hackathon venue behind one network address. */
+const GRANTS_PER_IP_PER_HOUR = 20;
 const SOL_TOP_UPS_PER_HOUR = 10;
 
 const OTHER_MINT_MESSAGE = "The faucet only hands out LuckySave's test dollars, so it can't help with this one.";
@@ -81,7 +83,7 @@ export async function POST(req: Request) {
 
   const limits = takeLimits([
     { key: `faucet:addr:${recipient.toBase58()}`, max: 1, windowMs: 10 * 60_000 },
-    { key: `faucet:ip:${clientIp(req)}`, max: 5, windowMs: HOUR },
+    { key: `faucet:ip:${clientIp(req)}`, max: GRANTS_PER_IP_PER_HOUR, windowMs: HOUR },
     { key: "faucet:all", max: GRANTS_PER_HOUR, windowMs: HOUR },
   ]);
   if (!limits.ok) {

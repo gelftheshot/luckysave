@@ -1,0 +1,56 @@
+# Scheduled crank: keeps LuckySave's featured prize circle drawing, and every
+# due Fair Grants draw moving, on Solana devnet when nobody has the site open.
+#
+# Both cranks are permissionless and rate-limited. Anyone may call start_draw
+# and draw, and GET /api/crank runs whichever one is due. GET /api/fair/crank
+# (with no draw parameter) locks every grant draw past its deadline that has
+# applicants, picks the recipients of every locked one, and pays them, at most
+# 8 draws per call. The site's own relayer pays the network fees. This job holds
+# no keys and needs no GitHub token (permissions: {}): it pays nothing and only
+# nudges due draws along.
+#
+# A draw takes two calls: start_draw (or the grant lock) freezes the list and
+# picks two future blocks, then draw (or the grant pick) reads their hashes
+# about 7 seconds later. So the job calls both cranks three times, about 20
+# seconds apart. Non-2xx answers (a rate limit, a busy server) are printed,
+# never fatal: the next run, or any open page, retries. GitHub may delay or skip
+# scheduled runs when it is busy, so a grant draw's pick also needs an external
+# pinger every 30 seconds or less (docs/OPERATIONS.md, section 7): a pick nobody
+# sends in time can be re-rolled.
+name: Scheduled crank
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: crank
+  cancel-in-progress: false
+
+jobs:
+  crank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Nudge due draws and grant draws (three rounds, about 20 s apart)
+        env:
+          CRANK_URL: https://luckysave-lovat.vercel.app/api/crank
+          FAIR_CRANK_URL: https://luckysave-lovat.vercel.app/api/fair/crank
+        run: |
+          call() {
+            rm -f answer.json
+            status=$(curl --silent --show-error --max-time 60 --output answer.json --write-out '%{http_code}' "$2") || true
+            echo "$1: HTTP ${status:-000}"
+            if [ -s answer.json ]; then
+              jq . answer.json 2>/dev/null || cat answer.json
+              echo
+            fi
+          }
+          for round in 1 2 3; do
+            call "Round $round, prize circle" "$CRANK_URL"
+            call "Round $round, grant draws" "$FAIR_CRANK_URL"
+            if [ "$round" -lt 3 ]; then sleep 20; fi
+          done

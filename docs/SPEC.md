@@ -1,6 +1,6 @@
 # LuckySave: technical spec
 
-No-loss prize savings on Solana. Savers deposit USDC; the pool's yield funds a prize; a provably fair draw adds the prize to one saver's balance, weighted by the money each saver held since the previous draw. Principal can always be withdrawn, and only to its owner.
+Prize-linked savings on Solana. Savers deposit USDC; interest or sponsors fund a prize (on devnet the prize is sponsor-funded test dollars); a draw that anyone can re-check adds the prize to one saver's balance, weighted by the money each saver held since the previous draw. Principal can always be withdrawn, and only to its owner.
 
 This spec is the contract between the Anchor program (`programs/luckysave`) and the web app (`app/`). If something here is impossible, change the code to the closest working design and record the deviation.
 
@@ -232,7 +232,7 @@ The app's verifier must reproduce it.
 ## Web app (`app/`)
 
 - **Pages**
-  - `/`: hero ("Save in dollars. Never lose a cent. Win every week."), live pool stats (prize pot, total saved, number of savers, countdown to the next draw), sign-in buttons (Google via Pollar, or Phantom).
+  - `/`: hero ("Save in dollars. Your deposit is never used for prizes."), live pool stats (prize pot, total saved, number of savers, countdown to the next draw), sign-in buttons (Google via Pollar, or Phantom).
   - `/app`: dashboard. My balance, my chance this round (my draw weight `balance - fresh` / the sum of all weights; money deposited since the last draw counts from the next one), deposit and withdraw, my history, "get test USDC" (devnet faucet).
   - `/draws`: past draws. `/draws/[round]`: draw detail with a **"Verify this draw"** button that runs the algorithm above in the browser on the on-chain DrawRecord and shows each step.
   - A live draw experience. When the pool is Drawing: a countdown until both hashes exist (slot `target_slot + LEADER_GAP_SLOTS + 1`, 17 slots or about 7 seconds after `start_draw`), then a reveal animation of the winner and a link to the transaction in Solana Explorer (devnet).
@@ -279,4 +279,216 @@ Accepted for the hackathon. The upgrade path for the draw is a VRF (MagicBlock o
 - **The relayer is trusted for managed savers' withdrawals.** It can withdraw a managed (Pollar) saver at any time while the pool is Open, for example just before `start_draw`, which removes that saver from the draw. The money still goes only to the saver's own token account. The authority can rotate the relayer. Wallet savers are not affected, and deposits no longer need the relayer: `sweep_deposit` is permissionless.
 - **The authority's powers.** It can change the schedule (within the bounds above), rotate the relayer, and sweep unallocated vault funds into the prize pot. Deposit-box money is outside the vault until it is swept and credited, so it is never unallocated. With the `credit_deposit` fallback, a sweep can include a payment the server has not credited yet, so credit pending payments before sweeping. The authority can never move principal or the prize pot out of the vault.
 - **Money in a deposit box waits until a sweep succeeds.** Under 1 USDC it needs a top-up; while the circle is full (64 savers) or drawing, the sweep fails and the money stays in the box. It can only ever become its owner's balance, but there is no instruction yet to send it back to the owner's wallet, so a payment into a circle that stays full waits until a slot frees up. Only the box's ATA for the circle's mint is swept: other tokens, or USDC sent to any other token account the box might own, cannot be moved.
-- **Capacity.** At most 64 savers. Because every balance is at least `MIN_DEPOSIT`, filling the pool locks at least 64 USDC. On devnet that is still free test money, so watch for squatting and use a new `pool_id` if needed.
+- **Capacity.** At most 64 savers. Because every balance is at least `MIN_DEPOSIT`, filling the pool locks at least 64 USDC. On devnet that is still test money with no value, so watch for squatting and use a new `pool_id` if needed.
+
+## Fair Grants
+
+The second pillar. A sponsor (an NGO, a school, an alumni or diaspora group, a company) posts **N grants of $X USDC**, or **$0 allocations** such as school seats, housing units or turn order. People apply for free: with their own wallet, co-signed by the app's relayer after its rate limit, or through the relayer alone after Google sign-in. At the deadline the applicant list is **locked (hashed) before any random number exists**. The recipients are then picked from the block hashes of two later leader windows, the same two-leader rule as Save & Win (`randomness::draw_window`). Each recipient is paid USDC from a program vault, and anyone can re-verify the draw in the browser.
+
+Everything here is additive. The Pool, Saver, DrawRecord and CreditReceipt layouts, the existing instructions and the error codes 6000 to 6019 are unchanged. The code is in `programs/luckysave/src/fair.rs` (account and pure draw logic) and `src/instructions/*_fair_*.rs` plus `remove_entrant.rs`. The tests are in `tests/test_fair.rs`.
+
+### Constants
+
+| Name | Value |
+|---|---|
+| `FAIR_SEED` | `b"fair"`: FairDraw PDA `["fair", organizer, draw_id.to_le_bytes()]` |
+| `MAX_FAIR_ENTRANTS` | 200 applicants per draw |
+| `MAX_FAIR_WINNERS` | 20: `winners_wanted` is 1 to 20 at creation |
+| `MAX_CRITERIA_LEN` | 200 bytes of UTF-8 after trimming |
+| `MAX_FAIR_REMOVED` | 50: the first 50 removed wallets are remembered and cannot apply again. Later removals still work but are not remembered |
+| `MAX_FAIR_OPEN_SECS` | 31_536_000 (365 days): the furthest ahead `closes_at` may be |
+| `FAIR_PAYOUT_GRACE_SECS` | 2_592_000 (30 days): how long after the pick `close_fair_draw` waits for unpaid recipients |
+| `FAIR_VIA_SELF` / `FAIR_VIA_RELAYER` | 0 / 1: how an applicant was entered |
+
+The draw reuses `DRAW_DELAY_SLOTS` (8), `LEADER_GAP_SLOTS` (8) and `MAX_NAME_LEN` (32). All of these are in the IDL's `constants`.
+
+### `FairDraw`: PDA `["fair", organizer, draw_id.to_le_bytes()]` (draw_id: u64)
+
+One account per draw, 8,857 bytes (under the 10,240 bytes one instruction can allocate; a compile-time assertion keeps it there). The organizer pays its rent, about 0.0625 SOL, plus about 0.002 SOL for the vault. The account is never closed, so the draw can be re-verified later.
+
+- The organizer is part of the address: any wallet can post draws, and two organizers can both use `draw_id` 1. New draws should use a random u64 `draw_id`; if it is taken, creation fails, so retry with another.
+- The **vault** is ATA(fair draw PDA, mint). The PDA is off-curve, so in JS derive it with `getAssociatedTokenAddressSync(mint, fairDraw, true)`. USDC sent to the fair draw's address with a plain transfer (for example a Pollar `sendPayment`) lands in the vault and counts as funding.
+
+Fields in on-chain order. The fixed-size fields come first, so each has a fixed offset for `memcmp` filters (counting the 8-byte discriminator).
+
+| Field | Type | Offset | Meaning |
+|---|---|---|---|
+| organizer | Pubkey | 8 | the sponsor: may remove applicants before the deadline and close the draw |
+| draw_id | u64 | 40 | |
+| relayer | Pubkey | 48 | server key: **co-signs every entry**, and enters verified Google sign-ins on its own (set at creation, cannot change) |
+| mint | Pubkey | 80 | USDC mint |
+| vault | Pubkey | 112 | ATA(fair draw PDA, mint) |
+| bump | u8 | 144 | |
+| status | enum `FairStatus { Open, Committed, Revealed, Closed }` | 145 | one byte: 0, 1, 2, 3 |
+| amount_per_winner | u64 | 146 | USDC base units per recipient; **0 = allocation only** (nothing is funded or paid) |
+| winners_wanted | u8 | 154 | 1 to 20 at creation. **The lock lowers it** to the number of grants the vault can pay, if that is fewer (possibly 0), so after the lock it is the number of grants on offer. The draw picks `k = min(winners_wanted, applicants)` |
+| closes_at | i64 | 155 | unix seconds: applications and removals while `now < closes_at`, lock at or after it |
+| created_at, committed_at, revealed_at | i64 | 163, 171, 179 | 0 until it happens |
+| list_hash | [u8; 32] | 187 | sha256 of the locked list (zero before the lock) |
+| target_slot | u64 | 219 | set by `commit_fair_draw` and `rearm_fair_draw` |
+| hash_slot_a, slot_hash_a | u64, [u8; 32] | 227, 235 | hash A: the first block at or after `target_slot` |
+| hash_slot_b, slot_hash_b | u64, [u8; 32] | 267, 275 | hash B: the first block at or after `target_slot + 8` |
+| random | [u8; 32] | 307 | `sha256(slot_hash_a ‖ slot_hash_b ‖ fair_draw ‖ list_hash)` |
+| rearms | u16 | 339 | how many times `rearm_fair_draw` set a new target slot (0 normally; saturates at 65,535) |
+| name | String (max 32) | 341 | trimmed, 1 to 32 bytes; display text, not unique or verified |
+| criteria | String (max 200) | | eligibility criteria, published up front: trimmed, 0 to 200 bytes |
+| entrants | `Vec<FairEntrant { wallet: Pubkey, via: u8 }>` (max 200) | | the applicants in entry order; locked by the commit |
+| winners | `Vec<u16>` (max 20) | | the recipients: indexes into `entrants`, in pick order |
+| paid | `Vec<bool>` (max 20) | | `paid[i]`: recipient `winners[i]` has been paid (always false for allocations) |
+| removed | `Vec<Pubkey>` (max 50) | | the first 50 wallets the organizer removed; they cannot apply again |
+
+Lifecycle: **Open** → `commit_fair_draw` → **Committed** → `reveal_fair_draw` → **Revealed** → `pay_fair_winner` for each recipient → `close_fair_draw` → **Closed**. A draw with nobody on the list at the deadline goes from Open to Closed. A Revealed draw can also be closed 30 days after the pick with recipients still unpaid.
+
+To list draws, call `getProgramAccounts` with the FairDraw discriminator (the first 8 bytes of `sha256("account:FairDraw")`). Add a `memcmp` on `organizer` (8) for "draws I organize", `mint` (80) for the app's USDC only, and `status` (145) for open draws.
+
+### Instructions
+
+Accounts are listed in IDL order.
+
+1. **`create_fair_draw(draw_id: u64, name: String, criteria: String, amount_per_winner: u64, winners_wanted: u8, closes_at: i64, relayer: Pubkey)`**
+   - Accounts: `organizer` (signer, payer), `fair_draw` (PDA, created), `mint`, `vault` (ATA(fair_draw, mint), `init_if_needed`, so one created in advance is accepted), `token_program`, `associated_token_program`, `system_program`.
+   - Permissionless; the signer becomes the organizer.
+   - `name` is trimmed and must be 1 to 32 bytes (`InvalidFairName`); `criteria` is trimmed and at most 200 bytes, possibly empty (`InvalidCriteria`); `winners_wanted` is 1 to 20 (`InvalidWinnersWanted`).
+   - `closes_at` must be in the future and at most 365 days ahead (`InvalidDeadline`); this also catches milliseconds sent by mistake.
+   - `amount_per_winner × winners_wanted` must fit in a u64 (`MathOverflow`).
+   - `relayer` must co-sign every entry. Draws the app serves name the app's server key. An organizer who wants no server names its own key and co-signs every entry itself; nobody can apply to a draw whose relayer never signs.
+   - Emits `FairDrawCreated`.
+2. **`fund_fair_draw(amount: u64)`**
+   - Accounts: `funder` (signer), `fair_draw`, `mint`, `vault`, `funder_token_account` (ATA(funder, mint)), `token_program`. Anyone.
+   - Requires status Open (`FairNotOpen`), `amount_per_winner > 0` (`NothingToPay`) and `amount > 0` (`AmountTooSmall`). Status Open still holds after the deadline until someone locks the list, but anyone can lock it at the deadline, so **fund before the deadline**.
+   - Emits `FairDrawFunded { vault_balance }`. A plain SPL transfer to the vault counts too.
+   - The vault does not record who paid. Leftovers at close, and the whole balance of a draw with nobody on the list at the deadline, go to the organizer, so a sponsor who is not the organizer trusts it (see Limitations).
+3. **`enter_fair_draw(entrant: Pubkey)`**
+   - Accounts: `signer` (signer), `relayer` (signer: the draw's `relayer`), `fair_draw`. The fee payer is the transaction's, so anyone may pay it: the applicant, or the relayer for a Google user.
+   - **The draw's relayer co-signs every entry.** A wallet that applies for itself signs as `signer` and the relayer adds its signature as `relayer` after its rate limit or captcha (the app returns a transaction the server has partially signed). For a Google user the relayer signs alone and is passed in both positions. Without the relayer's signature the entry fails with Anchor's `AccountNotSigner` (3010); another key in the `relayer` position fails with `Unauthorized`.
+   - The signer must be the entrant itself (`via = 0`) or the draw's relayer (`via = 1`, a verified Google sign-in); anyone else gets `Unauthorized`. The draw's own address can never apply (`Unauthorized`).
+   - Then, in this order: status Open (`FairNotOpen`), `now < closes_at` (`FairClosedForEntries`), not on the list (`AlreadyEntered`), not removed by the organizer (`RemovedByOrganizer`), fewer than 200 applicants (`FairFull`).
+   - Appends `{ wallet: entrant, via }` and emits `FairEntered`.
+4. **`remove_entrant(entrant: Pubkey, reason_hash: [u8; 32])`**
+   - Accounts: `organizer` (signer), `fair_draw`. Organizer only (`Unauthorized`).
+   - Requires status Open (`FairNotOpen`) and **`now < closes_at`** (`FairClosedForEntries`). From the deadline on the list cannot change: if it is not empty, anyone can lock it and the vault must pay out. The entrant must be on the list (`NotEntrant`).
+   - Removes the entrant and keeps the others in order. Removals before the deadline are never refused, so the organizer can always free places. The first 50 removed wallets go into `removed` and can never apply to this draw again; later removals are not remembered, so the relayer should also refuse those wallets.
+   - Emits `EntrantRemoved { entrant, reason_hash }`, so every removal is public. Convention: `reason_hash = sha256(UTF-8 reason text)`. The organizer publishes the text, and the app shows it with a hash check.
+5. **`commit_fair_draw()`**: locks the list
+   - Accounts: `fair_draw`, `vault`. Permissionless: the server crank calls it at the deadline (and the page may too).
+   - Requires status Open (`FairNotOpen`), `now >= closes_at` (`DeadlineNotReached`) and at least 1 applicant (`NoEntrants`). Nothing else: **a non-empty list can always be locked.**
+   - Funding: for a paid draw it lowers `winners_wanted` to `floor(vault.amount / amount_per_winner)` if that is fewer, possibly to 0. Every recipient picked is then paid in full, nothing stays stuck in an underfunded draw, and an organizer cannot hold a list hostage by leaving it underfunded. An allocation (amount 0) keeps `winners_wanted`. (`Underfunded` remains only as an invariant check, which cannot fail after the lowering.)
+   - Sets `list_hash = sha256(wallet_0 ‖ … ‖ wallet_{n-1})`, `target_slot = current_slot + DRAW_DELAY_SLOTS`, `committed_at` and status Committed.
+   - Emits `FairDrawCommitted { entrants, list_hash, target_slot, winners_to_pick, rearms: 0 }`.
+6. **`reveal_fair_draw()`**: picks the recipients
+   - Accounts: `fair_draw`, `slot_hashes` (the SlotHashes sysvar, address-checked). Permissionless.
+   - Requires status Committed (`FairNotCommitted`). The SlotHashes decision is exactly Save & Win's `draw`:
+     - **A** is the first block at or after `target_slot`, and **B** the first block at or after `target_slot + 8`.
+     - Too early (`current_slot <= target_slot + 8`, or B not produced yet) fails with `TargetSlotNotReached` (6005).
+     - If A has left the 512-slot window, it fails with `RevealExpired`.
+   - Computes `random` and the picks (see the verification algorithm below); with `k = 0` (nothing funded) nobody is picked. Stores the hashes, `random`, `winners`, `paid = [false; k]` and `revealed_at`, and sets status Revealed.
+   - Emits `FairDrawRevealed { list_hash, hash_slot_a, slot_hash_a, hash_slot_b, slot_hash_b, random, winners, wallets }`.
+7. **`rearm_fair_draw()`**
+   - Accounts: `fair_draw`, `slot_hashes`. Permissionless.
+   - Allowed **exactly when `reveal_fair_draw` would fail with `RevealExpired`**, using the same `draw_window` decision as `rearm_draw`; otherwise `FairRearmNotAllowed`.
+   - Sets `target_slot = current_slot + 8`, adds 1 to `rearms` (saturating, so the counter can never block a re-arm) and emits `FairDrawCommitted` again with the new `rearms`. The locked list and its hash do not change.
+8. **`pay_fair_winner(winner_index: u8)`**
+   - Accounts: `payer` (signer, pays the fee and the rent of a missing token account), `fair_draw`, `mint`, `vault`, `winner` (the recipient's wallet), `winner_token_account` (ATA(winner, mint), `init_if_needed`), `token_program`, `associated_token_program`, `system_program`. Permissionless.
+   - Requires status Revealed (`FairNotRevealed`) and `amount_per_winner > 0` (`NothingToPay`). `winner_index` must be below `winners.len()`, and `winner` must equal `entrants[winners[winner_index]].wallet` (`NotAWinner`). Each recipient can be paid only once (`AlreadyPaid`).
+   - Transfers `amount_per_winner` from the vault (signed by the PDA) to the recipient's own ATA. Google-only wallets need no signature. Sets `paid[winner_index]` and emits `FairWinnerPaid`.
+   - Possible until the organizer closes the draw. An ATA whose owner was changed fails with Anchor's `ConstraintTokenOwner` (2015), and a frozen one fails in the token program; such a recipient cannot be paid.
+9. **`close_fair_draw()`**
+   - Accounts: `organizer` (signer, pays for a missing token account), `fair_draw`, `mint`, `vault`, `organizer_token_account` (ATA(organizer, mint), `init_if_needed`), `token_program`, `associated_token_program`, `system_program`. Organizer only (`Unauthorized`).
+   - Allowed in these cases; otherwise `CloseNotAllowed`:
+     - **Revealed**, once every recipient is paid. An allocation-only draw (amount 0), or one that picked nobody, can close at once.
+     - **Revealed**, `FAIR_PAYOUT_GRACE_SECS` (30 days) after `revealed_at`, even with recipients still unpaid. A recipient whose token account cannot receive must not lock the vault forever. Until the close, anyone can still pay them.
+     - **Open with nobody on the list**, at or after `closes_at` (nobody applied, or the organizer removed everyone before the deadline). This is how an organizer cancels.
+     - **Closed**: it sweeps anything sent to the vault since the last close.
+   - Moves the **whole vault balance** (over-funding, unpaid grants after the grace period, leftovers) to the organizer's ATA, sets status Closed and emits `FairDrawClosed { reclaimed }`. The FairDraw account and the vault stay.
+
+A crank (`/api/fair/crank`) moves draws along. It must run **on the server on a short interval (every 30 seconds or less)** for every draw that is Open past its deadline or Committed, not only when someone has the page open: a reveal nobody sends can be re-rolled (see Limitations). In this order:
+1. `commit_fair_draw` once `now >= closes_at` and the list is not empty, whatever the vault holds.
+2. Once the slot is past `target_slot + 8` (about 17 slots, roughly 7 seconds, after the commit), `reveal_fair_draw`. On `RevealExpired`, call `rearm_fair_draw`.
+3. `pay_fair_winner(i)` for every `i` with `!paid[i]`. The winner is `entrants[winners[i]].wallet`.
+4. The organizer then calls `close_fair_draw`.
+
+### Errors (appended: codes 6020 to 6041, in this order)
+
+`FairNotOpen` (6020), `FairClosedForEntries`, `FairFull`, `AlreadyEntered`, `NotEntrant`, `FairNotCommitted` (6025), `FairNotRevealed`, `Underfunded`, `AlreadyPaid`, `NothingToPay`, `InvalidWinnersWanted` (6030), `InvalidCriteria`, `InvalidFairName`, `InvalidDeadline`, `DeadlineNotReached`, `NoEntrants` (6035), `RevealExpired`, `FairRearmNotAllowed`, `NotAWinner`, `CloseNotAllowed`, `RemovedByOrganizer` (6040), `TooManyRemovals` (6041).
+
+- `FairClosedForEntries` (6021) is also what a removal at or after the deadline returns.
+- `Underfunded` (6027) is now only an invariant check in `commit_fair_draw` that cannot fail, and `TooManyRemovals` (6041) is reserved and no longer returned. Both keep their codes, so the codes after them do not shift.
+
+The Fair Grants instructions also reuse `TargetSlotNotReached` (6005), `Unauthorized` (6010), `AmountTooSmall` (6012), `MathOverflow` (6013) and `InvalidSlotHashes` (6014), and Anchor's own `AccountNotSigner` (3010, the relayer did not co-sign an entry) and `ConstraintTokenOwner` (2015, a recipient's ATA has another owner). The app's `PROGRAM_ERRORS` list must append the 22 new names in this order, because `lib/program.test.ts` compares it with the IDL.
+
+### Events
+
+- `FairDrawCreated { fair_draw, organizer, draw_id, mint, relayer, amount_per_winner, winners_wanted, closes_at }`: `winners_wanted` as created, before any lowering by the lock
+- `FairDrawFunded { fair_draw, funder, amount, vault_balance }`
+- `FairEntered { fair_draw, entrant, via, entrants }`: `entrants` is the list size after the entry
+- `EntrantRemoved { fair_draw, entrant, reason_hash, entrants }`
+- `FairDrawCommitted { fair_draw, entrants, list_hash, target_slot, winners_to_pick, rearms }`: from the commit (`rearms` 0), and again from each rearm (`rearms` 1, 2, …)
+- `FairDrawRevealed { fair_draw, list_hash, hash_slot_a, slot_hash_a, hash_slot_b, slot_hash_b, random, winners: Vec<u16>, wallets: Vec<Pubkey> }`
+- `FairWinnerPaid { fair_draw, winner_index, wallet, amount }`
+- `FairDrawClosed { fair_draw, organizer, reclaimed }`
+
+### Verification algorithm (must match exactly in the app)
+
+Given a revealed (or closed) FairDraw at address `fair_draw` with `n = entrants.len()`:
+
+1. `list_hash = sha256(entrants[0].wallet ‖ … ‖ entrants[n-1].wallet)`: the 32-byte wallets in account order (`via` is not hashed). It must equal the stored `list_hash`. Tamper test: adding one key, removing one or reordering the list changes the hash, so the check turns red.
+2. `random = sha256(slot_hash_a ‖ slot_hash_b ‖ fair_draw ‖ list_hash)`: a 128-byte preimage, hash A first. It must equal the stored `random`.
+3. `k = min(winners_wanted, n)`, with `winners_wanted` **as stored on the account** (the lock may have lowered it; `FairDrawCreated` shows the original), and `perm = [0, 1, …, n-1]`. For `i` in `0..k`:
+   - `r_i = u64_le(sha256(random ‖ u32_le(i))[0..8])`: a 36-byte preimage, so use BigInt in JS
+   - `j = i + (r_i mod (n - i))`
+   - swap `perm[i]` and `perm[j]`
+   - recipient `i` is applicant `perm[i]`
+   
+   `winners` must equal `[perm[0], …, perm[k-1]]`. The picks are distinct by construction (a partial Fisher-Yates shuffle), and the modulo bias is below `n / 2^64`. Pick `i` never depends on `k`, so a lowered `k` only drops picks from the end.
+4. Where the hashes came from: `hash_slot_a >= target_slot` and `hash_slot_b >= target_slot + 8`. These are the first blocks at or after those slots, which the program read from the SlotHashes sysvar itself. Block producers can be checked the same way as for Save & Win (`producerVerdict`).
+5. Show `rearms`. A re-arm means nobody sent the reveal while the earlier blocks were in the window, and each one gave the same locked list a new random number. One re-arm can be bad luck; several deserve a question.
+
+The order is what makes the draw fair. `list_hash` is fixed by the commit at slot `S`, and the randomness comes from blocks at or after `S + 8` and `S + 16`. So nobody (the organizer included) can change who is in the draw once its randomness exists, and the list's own hash is part of `random`.
+
+The test suite writes a deterministic test vector to `docs/fair-draw-test-vector.json` (12 applicants, 3 grants of $50, fully funded, so `winners_wanted` stays 3). An independent Python implementation also checked it, including the PDA derivation:
+
+```json
+{
+  "fair_draw": "<base58>",
+  "organizer": "<base58>",
+  "draw_id": "<u64 string>",
+  "amount_per_winner": "<u64 string>",
+  "winners_wanted": 3,
+  "target_slot": "<u64 string>",
+  "hash_slot_a": "<u64 string>",
+  "slot_hash_a": "<hex>",
+  "hash_slot_b": "<u64 string>",
+  "slot_hash_b": "<hex>",
+  "entrants": [{ "wallet": "<base58>", "via": 0 }],
+  "list_hash": "<hex>",
+  "random": "<hex>",
+  "picks": [{ "i": 0, "r": "<u64 string>", "j": 6, "winner": 6 }],
+  "winners": [6, 11, 7],
+  "winner_wallets": ["<base58>"]
+}
+```
+
+`picks` lists each step's `r_i` and `j`, for debugging. The app's verifier must reproduce `list_hash`, `random`, every pick and `winners`.
+
+### Limitations
+
+- **Sybil entries.** One entry per wallet does not prove one person, and neither does one entry per Google account. Two defenses:
+  - **Every entry needs the relayer's co-signature**, so nobody can fill a draw with free self-signed throwaway wallets. The relayer applies its rate limit (or a captcha) before it signs, for wallet and Google entries alike. The program makes that check unavoidable; how strong it is depends on the server.
+  - Before the deadline the organizer screens applicants against the published criteria and can always remove them, because removals never run out. Every removal is public on-chain (`EntrantRemoved` with a reason hash), relayed entries carry `via = 1`, and the first 50 removed wallets cannot apply again.
+  - Someone who gets past the relayer's limits with many accounts can still take places, up to 200.
+- **The relayer is trusted to enter only verified sign-ins and to co-sign fairly.** It can enter any wallet (flagged `via = 1`), and since every entry needs its signature, it can also refuse applicants. It cannot remove applicants, pay anyone, or move funds. The organizer picks the relayer at creation, so the app serves only draws whose `relayer` is its own key. An organizer who names its own key controls who can apply.
+- **The organizer is trusted for screening, not for the pick.**
+  - The organizer can remove any applicant before the deadline, eligible ones included. This is visible, not preventable. From the deadline on, the list cannot change.
+  - The organizer cannot add applicants (only the relayer can co-sign; an organizer who names itself as relayer can, and entries it makes for others show `via = 1`). It also cannot choose the recipients, change the list after the deadline, re-roll a visible outcome, or take the vault money while recipients wait to be paid. There are two exceptions. A draw with nobody on the list at the deadline can be closed, which cancels it. And 30 days after the pick, unpaid grants go back to the organizer at close.
+- **Sponsors who are not the organizer trust it.** Anyone can call `fund_fair_draw`, and a plain transfer to the vault counts, but the vault does not record who paid. Leftovers go to the organizer: over-funding, grants still unpaid after the grace period, and the whole balance of a draw with nobody on the list at the deadline (for example, one the organizer emptied before the deadline). The app must say so before a sponsor who is not the organizer funds a draw.
+- **Randomness has the same limits as Save & Win** (see Known limitations above):
+  - A reveal nobody sends can be re-rolled. Once block B exists, anyone can work out the outcome off-chain. If nobody calls `reveal_fair_draw` while hash A is in the 512-slot window (about 3.5 minutes), anyone can call `rearm_fair_draw`, and the new target slot gives a new outcome. An applicant who dislikes the outcome can wait for that and repeat. The defense is the server crank, which reveals every Committed draw within seconds on its own schedule, whether or not anyone has the page open. Reveal is permissionless, so anyone else can send it too. `rearms` counts the re-arms, and the verify panel shows the count.
+  - The leader of B's window sees A and can skip or grind its block.
+  - `commit_fair_draw` is permissionless, so its caller can time it so that a friendly validator produces B.
+  - The draw is fair against applicants and organizers, not against a colluding validator. For high-stakes draws the upgrade is a VRF (Switchboard, ORAO or MagicBlock).
+- **Funding.** Fund before the deadline: at the lock the draw offers only as many grants as the vault can pay, and with less than one grant nobody is picked. Funding stays possible until someone locks the list, but anyone can lock it at the deadline. Over-funding goes back to the organizer at close.
+- **Payments.** A recipient is paid only into ATA(recipient, mint). If that account cannot receive, the payment fails: the mint's freeze authority may have frozen it (Circle can freeze USDC accounts), or its owner may have been changed with SetAuthority. That recipient's grant stays in the vault until 30 days after the pick, when the organizer can close the draw and take it back.
+- **Size.** At most 200 applicants and 20 recipients per draw, stored in the account (8,857 bytes). A Merkle root over the list is the way to Addis Ababa-sized lists (146,892 eligible residents in the November 2022 redraw).
+- **Allocations.** In a $0 draw the result is the list of recipients; delivering the seat or housing unit happens off-chain.
+- **Rent.** The organizer pays about 0.0625 SOL for the account and about 0.002 SOL for the vault. Neither is returned, because the account must stay for verification.
+- **Display text.** The name and criteria are not verified: identify a draw by its address and show its organizer. `closes_at` is compared with the cluster clock, which can drift from wall-clock time by a few seconds.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CirclesList } from "@/components/Circles";
+import { StatsStrip } from "@/components/StatsStrip";
 
 export const metadata: Metadata = {
   title: "Prize circles",
@@ -30,6 +31,9 @@ export default function CirclesPage() {
             Creating a circle requires Phantom. Google users can join supported circles.
           </p>
         </div>
+      </div>
+      <div className="mt-6">
+        <StatsStrip />
       </div>
       <div className="mt-8">
         <CirclesList />

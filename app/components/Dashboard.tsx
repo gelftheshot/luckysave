@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSWRConfig } from "swr";
@@ -621,6 +622,20 @@ export function SaverSection({ showPrize = true, showDetails = true }: { showPri
   );
 }
 
+/**
+ * Pollar's own wallet windows (balance, receive by QR code, history, devices), for Google savers only.
+ * Loaded on demand with the SDK's modal stylesheet, so nobody else downloads either.
+ */
+const PollarAccountBar = dynamic(() => import("./PollarAccountBar").then((m) => m.PollarAccountBar), {
+  ssr: false,
+  loading: () => (
+    <Card className="p-4">
+      <Skeleton className="h-5 w-48 max-w-full" />
+      <Skeleton className="mt-3 h-14 w-full" />
+    </Card>
+  ),
+});
+
 /** /app: the saver's dashboard for the featured circle (or the circle in context). */
 export function Dashboard() {
   const { session } = useSession();
@@ -628,6 +643,7 @@ export function Dashboard() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 sm:py-10">
       <AccountBar session={session} />
+      {session.kind === "pollar" && session.address && <PollarAccountBar />}
       <SessionNotices session={session} />
       <LiveDrawBanner />
       <SaverSection />

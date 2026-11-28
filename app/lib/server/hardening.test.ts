@@ -1,11 +1,12 @@
 // Abuse limits and payment checks of the API routes (docs/SPEC.md "API routes"), with a fake RPC.
 import { createHash } from "node:crypto";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, type TransactionInstruction } from "@solana/web3.js";
+import { Keypair, LAMPORTS_PER_SOL, PACKET_DATA_SIZE, PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import bs58 from "bs58";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findPoolPda } from "../pda";
 import { ENV_USDC_MINT, PROGRAM_ID, type PoolView } from "../program";
+import { MEMO_PROGRAM_ID, sponsorNamesFromSignatures } from "../sponsor";
 
 const ENV_KEYS = ["NEXT_PUBLIC_PROGRAM_ID", "NEXT_PUBLIC_POOL_ID", "RELAYER_SECRET_KEY", "FAUCET_SECRET_KEY", "POLLAR_SECRET_KEY"] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
@@ -227,6 +228,22 @@ describe("POST /api/faucet", () => {
     expect(capped.status).toBe(429);
     expect(sendAndConfirm).toHaveBeenCalledTimes(40);
   });
+
+  it("serves 20 grants an hour to one network (judges share Wi-Fi), then asks it to wait", async () => {
+    const { sendAndConfirm } = setup({ faucetLamports: 3 * LAMPORTS_PER_SOL, separateFaucet: true });
+    const { POST } = await import("@/app/api/faucet/route");
+    const venue = "203.0.113.50";
+    for (let i = 0; i < 20; i++) expect((await POST(ask(key().toBase58(), {}, venue))).status).toBe(200);
+
+    const refused = await POST(ask(key().toBase58(), {}, venue));
+    expect(refused.status).toBe(429);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/from your network/);
+    expect(sendAndConfirm).toHaveBeenCalledTimes(20);
+
+    // The limit is per network: another address still gets its grant.
+    expect((await POST(ask(key().toBase58(), {}, "203.0.113.51"))).status).toBe(200);
+    expect(sendAndConfirm).toHaveBeenCalledTimes(21);
+  });
 });
 
 describe("POST /api/credit", () => {
@@ -415,13 +432,17 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     const res = await POST(jsonPost(url, {}, { "x-forwarded-for": "192.0.2.80" }));
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
-  const discs = (ixs: TransactionInstruction[]) => ixs.map((ix) => [...ix.data.subarray(0, 8)]);
+  /** Each instruction: a LuckySave instruction's 8-byte discriminator, or an SPL Memo's text. */
+  const discs = (ixs: TransactionInstruction[]) =>
+    ixs.map((ix) => (ix.programId.equals(MEMO_PROGRAM_ID) ? new TextDecoder().decode(ix.data) : [...ix.data.subarray(0, 8)]));
+  /** The memo that names the app's sponsor on every gift, in lib/sponsor.ts's format. */
+  const MEMO = "LuckySave sponsor: LuckySave devnet sponsor";
 
   it("adds the sponsor prize and starts a due draw in one transaction", async () => {
     const { relayer, sendAndConfirm } = setup(makePool(BigInt(1), { prizePot: BigInt(0) }), { after: { status: "drawing" } });
     expect(await crank()).toMatchObject({ status: 200, body: { action: "start_draw", sponsored: usd(1).toString() } });
     const [, ixs, signers] = sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[], Keypair[]];
-    expect(discs(ixs)).toEqual([anchorDisc("fund_prize"), anchorDisc("start_draw")]);
+    expect(discs(ixs)).toEqual([anchorDisc("fund_prize"), MEMO, anchorDisc("start_draw")]);
     expect(signers.map((k) => k.publicKey.toBase58())).toContain(relayer.publicKey.toBase58());
   });
 
@@ -430,7 +451,7 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     const { sendAndConfirm } = setup(pool);
     vi.useFakeTimers({ toFake: ["Date"] });
     expect(await crank()).toMatchObject({ status: 200, body: { action: "sponsored", sponsored: usd(1).toString() } });
-    expect(discs((sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[]])[1])).toEqual([anchorDisc("fund_prize")]);
+    expect(discs((sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[]])[1])).toEqual([anchorDisc("fund_prize"), MEMO]);
     vi.setSystemTime(Date.now() + 3_000); // past the 2-second lock
     expect(await crank()).toMatchObject({ status: 200, body: { action: "none" } });
     expect(sendAndConfirm).toHaveBeenCalledTimes(1);
@@ -463,6 +484,30 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     expect(await crank()).toMatchObject({ body: { action: "start_draw", sponsored: usd(1).toString() } });
   });
 
+  it("names the gift on chain: a memo signed by the sponsor wallet, read back as \"LuckySave devnet sponsor\"", async () => {
+    const s = setup(makePool(BigInt(1), { prizePot: BigInt(0) }), { after: { status: "drawing" }, separateFaucet: true });
+    expect(await crank()).toMatchObject({ status: 200, body: { action: "start_draw" } });
+    const [, ixs, signers] = s.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[], Keypair[]];
+    const memo = ixs.find((ix) => ix.programId.equals(MEMO_PROGRAM_ID));
+    expect(memo).toBeDefined();
+    // The memo program checks that the sponsor (faucet) wallet, which pays the prize, signed the name.
+    expect(memo!.keys).toEqual([{ pubkey: s.faucet.publicKey, isSigner: true, isWritable: false }]);
+    expect(signers.some((k) => k.publicKey.equals(s.faucet.publicKey))).toBe(true);
+    // The pages read it back like any sponsor's name, from the RPC's memo field ("[<bytes>] <text>").
+    const text = new TextDecoder().decode(memo!.data);
+    expect(sponsorNamesFromSignatures([{ signature: "sig", memo: `[${memo!.data.length}] ${text}` }])).toEqual({
+      sig: "LuckySave devnet sponsor",
+    });
+    // fund_prize, the memo and start_draw, with two signers, fit in one transaction.
+    const tx = new Transaction({
+      feePayer: signers[0].publicKey,
+      blockhash: Keypair.generate().publicKey.toBase58(),
+      lastValidBlockHeight: 1,
+    }).add(...ixs);
+    expect(tx.compileMessage().header.numRequiredSignatures).toBe(2);
+    expect(tx.serialize({ requireAllSignatures: false, verifySignatures: false }).length).toBeLessThanOrEqual(PACKET_DATA_SIZE);
+  });
+
   it("serves other circles only when they use the app's mint", async () => {
     const s = setup(makePool(BigInt(7), { mint: key().toBase58() }));
     expect(await crank("http://localhost/api/crank?pool=7")).toMatchObject({ status: 409, body: { code: "FOREIGN_MINT" } });
@@ -473,7 +518,7 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     const s = setup(makePool(BigInt(1), { prizePot: BigInt(0) }), { after: { status: "drawing" }, separateFaucet: true });
     expect(await crank()).toMatchObject({ status: 200, body: { action: "start_draw", sponsored: usd(1).toString() } });
     const [, ixs, signers] = s.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[], Keypair[]];
-    expect(discs(ixs)).toEqual([anchorDisc("fund_prize"), anchorDisc("start_draw")]);
+    expect(discs(ixs)).toEqual([anchorDisc("fund_prize"), MEMO, anchorDisc("start_draw")]);
     // fund_prize's first account is the funder: the faucet signs, and its own test dollars pay the prize.
     expect(ixs[0].keys[0]).toMatchObject({ isSigner: true });
     expect(ixs[0].keys[0].pubkey.equals(s.faucet.publicKey)).toBe(true);
@@ -492,6 +537,7 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     expect(await crank()).toMatchObject({ status: 200, body: { action: "postponed", sponsored: usd(1).toString(), nextDrawAt: 4_000_000_000 } });
     expect(discs((s.sendAndConfirm.mock.calls[0] as [unknown, TransactionInstruction[]])[1])).toEqual([
       anchorDisc("fund_prize"),
+      MEMO,
       anchorDisc("start_draw"),
     ]);
   });
@@ -502,7 +548,7 @@ describe("/api/crank: the featured circle's sponsor prize", () => {
     expect(await crank()).toMatchObject({ status: 200, body: { action: "draw", round: 4, sponsored: usd(1).toString() } });
     expect(s.sendAndConfirm.mock.calls.map((c) => discs((c as [unknown, TransactionInstruction[]])[1]))).toEqual([
       [anchorDisc("draw")],
-      [anchorDisc("fund_prize")],
+      [anchorDisc("fund_prize"), MEMO],
     ]);
   });
 

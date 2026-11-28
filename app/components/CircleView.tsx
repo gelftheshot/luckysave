@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CircleProvider, useCircle } from "@/lib/circle-context";
 import { circleTitle, cleanName, describeInterval } from "@/lib/circles";
-import { isMockMode } from "@/lib/config";
+import { isAppMint, isMockMode } from "@/lib/config";
 import { shortAddress } from "@/lib/format";
 import { useAppConfig, usePool } from "@/lib/hooks";
 import type { PoolView } from "@/lib/program";
@@ -64,10 +64,24 @@ function CircleHeader({ pool }: { pool: PoolView }) {
   );
 }
 
-function CircleBody({ created }: { created: boolean }) {
+/**
+ * Scrolls to the link's #section (#blink, #draw, #draws, #fund) once `ready`: those sections only
+ * exist after the circle loads in the browser, so the browser's own jump found nothing.
+ */
+function useScrollToHash(ready: boolean) {
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!ready || !id) return;
+    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+}
+
+function CircleBody({ created, qr }: { created: boolean; qr?: ReactNode }) {
   const { data: pool, error, mutate } = usePool();
   const { session } = useSession();
   const slowSetup = useTakingLong(pool === null && created, 30_000);
+  useScrollToHash(Boolean(pool));
 
   if (pool === null || (error && !pool)) {
     if (pool === null && created) {
@@ -127,6 +141,13 @@ function CircleBody({ created }: { created: boolean }) {
   return (
     <>
       <CircleHeader pool={pool} />
+      {/* Anyone can create a circle with a token they mint themselves: say so before any "$" on this page. */}
+      {!isMockMode && !isAppMint(pool.mint) && (
+        <Notice tone="info">
+          This circle saves a token other than LuckySave&apos;s test dollars, so its amounts are not dollars, even where this
+          page shows a $ sign.
+        </Notice>
+      )}
       {created && (
         <Notice tone="success">
           Your circle is ready. Share the invite link so family and friends can join
@@ -147,12 +168,15 @@ function CircleBody({ created }: { created: boolean }) {
             withdrawals pause during a draw). Deposits are never used for prizes.
           </p>
           <ShareBlink poolId={pool.poolId} name={cleanName(pool.name) || null} />
+          {qr && <div className="mt-4">{qr}</div>}
         </Card>
       </div>
 
       <RecentWinners />
 
-      <BlinkPreview poolId={pool.poolId} />
+      <div id="blink" className="scroll-mt-20">
+        <BlinkPreview poolId={pool.poolId} />
+      </div>
 
       <section id="draw" className="scroll-mt-20 empty:hidden" aria-label="Draw">
         <LiveDraw compact />
@@ -187,12 +211,15 @@ function CircleBody({ created }: { created: boolean }) {
   );
 }
 
-/** /c/<id>: one prize circle, with the same dashboard, live draw and draw list as the featured circle. */
-export function CirclePage({ poolId, created }: { poolId: string; created: boolean }) {
+/**
+ * /c/<id>: one prize circle, with the same dashboard, live draw and draw list as the featured circle.
+ * `qr` is the join QR code, rendered on the server (components/JoinQr) and shown under the share buttons.
+ */
+export function CirclePage({ poolId, created, qr }: { poolId: string; created: boolean; qr?: ReactNode }) {
   return (
     <CircleProvider poolId={BigInt(poolId)}>
       <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 sm:py-10">
-        <CircleBody created={created} />
+        <CircleBody created={created} qr={qr} />
       </div>
     </CircleProvider>
   );

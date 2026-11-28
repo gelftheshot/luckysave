@@ -1,13 +1,85 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { LiveDrawBanner } from "@/components/LiveDrawBanner";
 import { PoolStats } from "@/components/PoolStats";
+import { SavingsCalculator } from "@/components/SavingsCalculator";
 import { SignInButtons } from "@/components/SignInButtons";
-import circleBackground from "@/public/images/card-bg-3.jpg";
+import { StatsStrip } from "@/components/StatsStrip";
+import { cx } from "@/components/ui";
+import { RecentWinners } from "@/components/WinnersWall";
 import heroSavers from "@/public/images/hero-savers.png";
 
-// A static page: everything below is prerendered at build time. The circle's live numbers (PoolStats,
-// LiveDrawBanner) load in the browser behind skeletons, so no request ever waits for the RPC.
+// A static page: everything below is prerendered at build time. The live numbers (StatsStrip, PoolStats,
+// LiveDrawBanner, RecentWinners) load in the browser behind skeletons, so no request ever waits for the RPC.
+// The calculator is plain arithmetic in a small client island.
+
+export const metadata: Metadata = {
+  title: "LuckySave: chance, used for good",
+  description:
+    "Prize-linked savings and fair grant draws on Solana devnet, with test dollars. Save for a chance at prizes (your deposit is never used for prizes) or apply for grants with Google, and re-check every draw in your browser.",
+};
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+const PRIMARY_LINK = cx(
+  "inline-flex min-h-12 items-center justify-center rounded-2xl bg-ink px-5 font-semibold text-white transition-colors hover:bg-ink/85",
+  FOCUS,
+);
+const TEXT_LINK = cx("rounded font-semibold text-brand underline-offset-4 hover:underline", FOCUS);
+
+type Door = {
+  id: string;
+  tone: "brand" | "gold";
+  icon: ReactNode;
+  audience: string;
+  title: string;
+  body: string;
+  points: string[];
+  note: string;
+  cta: { href: string; label: string };
+  more: { href: string; label: string }[];
+};
+
+/** The two pillars, side by side and built the same way, so neither reads as the add-on. */
+const DOORS: Door[] = [
+  {
+    id: "save-and-win",
+    tone: "brand",
+    icon: <JarIcon />,
+    audience: "For savers",
+    title: "Save & Win",
+    body: "Save dollars on your own or in a Prize Circle with your people. In every draw, one saver wins the prize.",
+    points: [
+      "Your deposit is never used for prizes.",
+      "Withdraw your savings any time the circle is open.",
+      "Regular prize draws anyone can verify in the browser.",
+    ],
+    note: "On devnet, prizes are sponsor-funded test dollars.",
+    cta: { href: "/app", label: "Start saving" },
+    more: [
+      { href: "/circles", label: "Browse circles" },
+      { href: "/live", label: "Watch a live draw" },
+    ],
+  },
+  {
+    id: "fair-grants",
+    tone: "gold",
+    icon: <GiftIcon />,
+    audience: "For sponsors and applicants",
+    title: "Fair Grants",
+    body: "A sponsor, such as a school, an NGO or a company, posts a set number of grants. People apply with a Google account, no wallet needed.",
+    points: [
+      "The applicant list is locked before any random number exists.",
+      "Recipients are picked and paid on-chain.",
+      "Anyone can re-check who was picked, and how.",
+    ],
+    note: "On devnet, grants are paid in test dollars.",
+    // "Explore", not "See the grants": devnet may have no grant draw open when someone looks.
+    cta: { href: "/grants", label: "Explore Fair Grants" },
+    more: [{ href: "/try-to-cheat", label: "Try to cheat a draw" }],
+  },
+];
 
 /** What this demo does that a judge can check on the live site (docs/SPEC.md). */
 const DIFFERENCES = [
@@ -33,54 +105,72 @@ const DIFFERENCES = [
   },
 ];
 
-const STEPS = [
-  {
-    title: "Save test dollars",
-    body: "Put in as little as $1 of test USDC. Withdraw while the circle is open; saving and withdrawals pause during a draw.",
-  },
-  {
-    title: "A separately funded prize",
-    body: "On this devnet demo a sponsor funds each prize with test tokens. Your deposit is never used for prizes; lending yield is the planned source.",
-  },
-  {
-    title: "One saver wins each draw",
-    body: "Every dollar held through a full round is a ticket. The prize is added to the winner's savings, and anyone can check the draw calculation.",
-  },
-];
-
 const PROMISES = [
   {
     title: "Withdraw while the circle is open",
-    body: "No lock-ups and no fees. Saving and withdrawals pause while a draw runs.",
+    body: "No lock-up, and the program takes no fee. Saving and withdrawals pause while a draw runs.",
   },
   {
     title: "Withdrawals go only to the saver",
     body: "The program pays withdrawals only to the account that saved. Google-account withdrawals are submitted by LuckySave's server.",
   },
   {
+    title: "Lists are locked before the randomness",
+    body: "Savers' balances and grant applicant lists are locked before the block hashes that pick the winners exist.",
+  },
+  {
     title: "Draws anyone can verify",
-    body: "Every draw stores its inputs on chain, and your browser can recompute the winner.",
+    body: "Every draw stores its inputs on chain, and your browser can recompute the result.",
+  },
+];
+
+/** Facts already checked in docs/STORY.md (rows 1, 8 and 9), cited from the calculator's intro. */
+const SOURCES = [
+  {
+    id: "source-premium-bonds",
+    text: "NS&I (UK National Savings & Investments), press release, 18 Aug 2026: more than 22 million people hold Premium Bonds.",
+    href: "https://www.nsandi.com/about-us/press-releases/2026/boost-for-premium-bonds-including-around-308k-extra-tax-free-prizes-plus-improved-rates-four-other-nsi-savings-products",
+  },
+  {
+    id: "source-save-to-win",
+    text: "Save to Win: 2009 Final Project Results (Michigan). Self-reported survey of 6,027 account holders.",
+    href: "https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf",
   },
 ];
 
 export default function Home() {
   return (
     <div className="mx-auto max-w-5xl px-4">
-      <section className="grid gap-8 pt-8 pb-10 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12">
+      <section className="grid gap-8 pt-8 pb-8 sm:pt-14 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12">
         <div>
           <p className="inline-flex rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
-            Prize-linked savings · Solana devnet
+            Prize-linked savings · Fair grants · Solana devnet
           </p>
-          <h1 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-            Try prize-linked savings with test dollars.
+          <h1 className="mt-4 text-[2.15rem] font-semibold leading-[1.05] tracking-tight min-[400px]:text-4xl sm:text-5xl lg:text-6xl">
+            <span className="text-brand">LuckySave:</span> chance, used for good.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted">
-            Sign in with Google, save test USDC, and explore a group prize draw you can check yourself. Your deposit is never
-            used for prizes.
+            Save test dollars for a chance at a prize; your deposit is never used for prizes. Or give grants through a draw
+            anyone can re-check in the browser.
           </p>
           <div className="mt-8">
             <SignInButtons />
           </div>
+          <p className="mt-5 max-w-md text-sm text-muted">
+            Just looking? No sign-in needed:{" "}
+            <Link href="/live" className={TEXT_LINK}>
+              watch a live draw
+            </Link>
+            ,{" "}
+            <Link href="/winners" className={TEXT_LINK}>
+              see recent winners
+            </Link>{" "}
+            or{" "}
+            <Link href="/try-to-cheat" className={TEXT_LINK}>
+              try to cheat
+            </Link>
+            .
+          </p>
         </div>
         <div>
           <Image
@@ -93,6 +183,60 @@ export default function Home() {
             className="mx-auto h-auto w-full max-w-xl rounded-3xl border border-line"
           />
         </div>
+      </section>
+
+      <div className="pb-4 empty:hidden">
+        <StatsStrip />
+      </div>
+
+      <section aria-labelledby="pillars-heading" className="py-10">
+        <div className="max-w-3xl">
+          <h2 id="pillars-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Two ways to use chance for good
+          </h2>
+          <p className="mt-3 text-muted">
+            Both pick winners the same way: the list is locked first, then the result comes from Solana block hashes that
+            did not exist yet. Every input is recorded, so anyone can re-check it.
+          </p>
+        </div>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          {DOORS.map((door) => (
+            <DoorCard key={door.id} door={door} />
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="calculator-heading" className="py-10">
+        <div className="max-w-3xl">
+          <h2 id="calculator-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Betting vs LuckySave
+          </h2>
+          <p className="mt-3 text-muted">
+            A ticket&apos;s price is spent, win or lose. A savings deposit is not. Prize-linked savings is not a new idea:
+            more than 22 million people hold UK Premium Bonds
+            <SourceRef index={0} />, and in Michigan&apos;s Save to Win pilot (2009), 56% of surveyed savers said they had not
+            saved regularly before and 59% had spent money on the lottery in the previous six months
+            <SourceRef index={1} />.
+          </p>
+        </div>
+        <div className="mt-6">
+          <SavingsCalculator />
+        </div>
+        <ol aria-label="Sources" className="mt-5 space-y-1.5 text-xs leading-relaxed text-muted">
+          {SOURCES.map((source, i) => (
+            <li key={source.id} id={source.id} className="flex scroll-mt-28 gap-1.5">
+              <span aria-hidden className="num shrink-0 font-semibold">
+                {i + 1}.
+              </span>
+              <span>
+                {source.text}{" "}
+                <a href={source.href} target="_blank" rel="noreferrer" className={cx("underline underline-offset-2 hover:text-ink", FOCUS)}>
+                  Read the source<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section aria-labelledby="live-heading" className="grid gap-6 py-10 lg:grid-cols-[1fr_1.1fr] lg:gap-10">
@@ -114,9 +258,7 @@ export default function Home() {
           <ul className="mt-3 space-y-3">
             {DIFFERENCES.map((d) => (
               <li key={d.title} className="flex gap-3">
-                <span aria-hidden className="mt-1 grid size-5 shrink-0 place-items-center rounded-full bg-brand text-[11px] font-bold text-white">
-                  ✓
-                </span>
+                <CheckDot tone="brand" />
                 <span>
                   <span className="block font-semibold">{d.title}</span>
                   <span className="block text-sm text-muted">{d.body}</span>
@@ -124,90 +266,156 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-            <Link href="/live" className="text-brand hover:underline">
+          <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <Link href="/live" className={TEXT_LINK}>
               Watch the live draw →
             </Link>
-            <Link href="/draws" className="text-brand hover:underline">
+            <Link href="/draws" className={TEXT_LINK}>
               Check past draws →
             </Link>
           </div>
         </div>
       </section>
 
-      <section className="py-10">
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
-        <ol className="mt-6 grid gap-4 sm:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="rounded-3xl border border-line bg-card p-5">
-              <span className="grid size-9 place-items-center rounded-full bg-brand text-sm font-semibold text-white">{i + 1}</span>
-              <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="pb-10 empty:hidden">
+        <RecentWinners />
+      </div>
 
-      <section className="py-10">
-        <div className="relative overflow-hidden rounded-3xl border border-line bg-[#f7f4ee]">
-          <Image
-            src={circleBackground}
-            alt=""
-            fill
-            sizes="(min-width: 1024px) 1024px, 100vw"
-            className="hidden object-cover object-right sm:block"
-          />
-          <div className="relative grid gap-6 p-6 sm:p-10 lg:grid-cols-[1.3fr_1fr] lg:items-center">
-            <div>
-              <p className="inline-flex rounded-full bg-gold-soft px-3 py-1 text-xs font-semibold text-gold">New: Prize Circles</p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Save together with your people</h2>
-              <p className="mt-3 text-muted">
-                Start a circle for your family, friends or savings club. It has its own prize pot and its own draws, and you
-                invite people with one link. Deposits are never used for prizes.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-col">
-              <Link
-                href="/circles/new"
-                className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-brand px-5 font-semibold text-white hover:bg-brand-deep"
-              >
-                Start a circle
-              </Link>
-              <Link
-                href="/circles"
-                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-line bg-white px-5 font-semibold text-ink hover:border-ink/30"
-              >
-                Browse circles
-              </Link>
-              <p className="text-xs leading-relaxed text-muted sm:basis-full lg:basis-auto">
-                Creating a circle requires Phantom. Google users can join supported circles.
-              </p>
-            </div>
+      <section aria-labelledby="trust-heading" className="py-10">
+        <div className="rounded-3xl bg-brand-deep px-5 py-8 text-white sm:px-10 sm:py-10">
+          <p className="text-xs font-semibold uppercase tracking-wider text-gold-bright">Verifiable trust</p>
+          <h2 id="trust-heading" className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            Don&apos;t trust us — try to cheat.
+          </h2>
+          <p className="mt-3 max-w-2xl text-white/80">
+            Every draw records its inputs on Solana, so you don&apos;t have to take our word for who won. Try to cheat a draw,
+            or re-check one yourself.
+          </p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Link
+              href="/try-to-cheat"
+              className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-white px-5 font-semibold text-brand-deep transition-colors hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Try to cheat
+            </Link>
+            <Link
+              href="/draws"
+              className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-white/35 px-5 font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Check a past draw yourself
+            </Link>
           </div>
-        </div>
-      </section>
-
-      <section className="py-10">
-        <div className="rounded-3xl bg-brand-deep px-6 py-8 text-white sm:px-10 sm:py-10">
-          <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">What the program guarantees, and what it doesn&apos;t</h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-3">
+          <h3 className="mt-10 text-sm font-semibold uppercase tracking-wider text-white/70">
+            What the program enforces, and what it doesn&apos;t
+          </h3>
+          <div className="mt-4 grid gap-6 sm:grid-cols-2">
             {PROMISES.map((p) => (
               <div key={p.title}>
-                <h3 className="font-semibold">{p.title}</h3>
+                <h4 className="font-semibold">{p.title}</h4>
                 <p className="mt-1 text-sm text-white/75">{p.body}</p>
               </div>
             ))}
           </div>
           <p className="mt-6 max-w-3xl text-sm text-white/75">
-            Not yet bias-proof: each draw mixes block hashes from two leader windows, but the producer of the later block could
-            still bias the result by skipping its slot. A VRF (MagicBlock or ORAO) is the planned upgrade. This prototype
+            Not yet bias-proof: each draw mixes block hashes from two leader windows (normally two different validators).
+            That is much harder to rig than a single block hash, not impossible: the validator that makes the later block
+            could still bias the result by skipping its slot. A VRF (MagicBlock or ORAO) is the upgrade path. This prototype
             has not been independently audited and uses test tokens only.
           </p>
-          <Link href="/draws" className="mt-8 inline-flex rounded-2xl bg-white px-5 py-3 font-semibold text-brand-deep hover:bg-brand-soft">
-            Check the draw calculation yourself
-          </Link>
         </div>
       </section>
     </div>
+  );
+}
+
+function DoorCard({ door }: { door: Door }) {
+  return (
+    <article
+      aria-labelledby={`${door.id}-title`}
+      className="flex h-full min-w-0 flex-col rounded-3xl border border-line bg-card p-5 shadow-sm sm:p-7"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          className={cx(
+            "grid size-11 shrink-0 place-items-center rounded-2xl",
+            door.tone === "brand" ? "bg-brand-soft text-brand" : "bg-gold-soft text-gold",
+          )}
+        >
+          {door.icon}
+        </span>
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">{door.audience}</p>
+      </div>
+      <h3 id={`${door.id}-title`} className="mt-4 text-2xl font-semibold tracking-tight">
+        {door.title}
+      </h3>
+      <p className="mt-2 text-muted">{door.body}</p>
+      <ul className="mt-5 space-y-2.5">
+        {door.points.map((point) => (
+          <li key={point} className="flex gap-2.5 text-sm text-ink">
+            <CheckDot tone={door.tone} />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-5 text-xs text-muted">{door.note}</p>
+      <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-6">
+        <Link href={door.cta.href} className={PRIMARY_LINK}>
+          {door.cta.label}
+        </Link>
+        {door.more.map((link) => (
+          <Link key={link.href} href={link.href} className={cx(TEXT_LINK, "text-sm")}>
+            {link.label} →
+          </Link>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function CheckDot({ tone }: { tone: "brand" | "gold" }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white",
+        tone === "brand" ? "bg-brand" : "bg-gold",
+      )}
+    >
+      ✓
+    </span>
+  );
+}
+
+/** A footnote marker that jumps to the source listed under the calculator. */
+function SourceRef({ index }: { index: number }) {
+  const source = SOURCES[index];
+  return (
+    <sup className="ml-0.5">
+      <a href={`#${source.id}`} aria-label={`Source ${index + 1}`} className={cx("rounded font-semibold text-brand hover:underline", FOCUS)}>
+        {index + 1}
+      </a>
+    </sup>
+  );
+}
+
+function JarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8.5 3h7v3h-7z" />
+      <path d="M7.5 6h9A2.5 2.5 0 0 1 19 8.5V18a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8.5A2.5 2.5 0 0 1 7.5 6Z" />
+      <ellipse cx="12" cy="15.5" rx="3.75" ry="1.6" />
+      <path d="m12 9 .55 1.45L14 11l-1.45.55L12 13l-.55-1.45L10 11l1.45-.55L12 9Z" />
+    </svg>
+  );
+}
+
+function GiftIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3.5" y="8" width="17" height="4.5" rx="1.2" />
+      <path d="M5 12.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5M12 8v13" />
+      <path d="M12 8C10.5 5 7 4.5 7 6.6 7 8 10 8 12 8Zm0 0c1.5-3 5-3.5 5-1.4C17 8 14 8 12 8Z" />
+    </svg>
   );
 }

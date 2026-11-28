@@ -9,6 +9,16 @@ pub mod sweep_deposit;
 pub mod sweep_unallocated;
 pub mod update_settings;
 pub mod withdraw;
+// Fair Grants.
+pub mod close_fair_draw;
+pub mod commit_fair_draw;
+pub mod create_fair_draw;
+pub mod enter_fair_draw;
+pub mod fund_fair_draw;
+pub mod pay_fair_winner;
+pub mod rearm_fair_draw;
+pub mod remove_entrant;
+pub mod reveal_fair_draw;
 
 pub use credit_deposit::*;
 pub use deposit::*;
@@ -21,3 +31,13 @@ pub use sweep_deposit::*;
 pub use sweep_unallocated::*;
 pub use update_settings::*;
 pub use withdraw::*;
+// Fair Grants.
+pub use close_fair_draw::*;
+pub use commit_fair_draw::*;
+pub use create_fair_draw::*;
+pub use enter_fair_draw::*;
+pub use fund_fair_draw::*;
+pub use pay_fair_winner::*;
+pub use rearm_fair_draw::*;
+pub use remove_entrant::*;
+pub use reveal_fair_draw::*;

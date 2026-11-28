@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { blinkApiUrl, circleUrl, dialToUrl, shareOnWhatsAppUrl, shareOnXUrl, type PoolIdLike } from "@/lib/actions/urls";
-import { isMockMode } from "@/lib/config";
+import { circleUrl, shareOnWhatsAppUrl, shareOnXUrl, type PoolIdLike } from "@/lib/actions/urls";
 import { inviteText } from "@/lib/guidance";
 import { Button, cx } from "./ui";
 
 const subscribeNever = () => () => {};
 const pageOrigin = () => window.location.origin;
 const serverOrigin = () => "";
+/** Phones and some desktop browsers have a share sheet (Web Share API); the server never does. */
+const browserCanShare = () => typeof navigator.share === "function";
+const serverCanShare = () => false;
 
 type Props = {
   /** The circle's pool id (u64). */
@@ -23,19 +25,20 @@ type Props = {
 };
 
 /**
- * Share a circle's invite link: copy it (the main action), or share it to X or
- * WhatsApp. The link is a Solana Action (a blink) that wallet blink clients
- * render as a card; <BlinkPreview> on the circle page is one. dial.to, a
- * third-party viewer that may be offline, is offered last as a preview.
+ * Share a circle's invite link: copy it (the main action), hand it to the
+ * phone's share sheet, or share it to X or WhatsApp. No third party is
+ * involved: the link opens the circle page, which unfurls with a picture of
+ * the circle (app/c/[poolId]/opengraph-image.tsx). The same link is a Solana
+ * Action; <BlinkPreview> on the circle page draws its card from our own API.
  */
 export function ShareBlink({ poolId, name, shareUrl, origin, className }: Props) {
   const browserOrigin = useSyncExternalStore(subscribeNever, pageOrigin, serverOrigin);
+  const canShare = useSyncExternalStore(subscribeNever, browserCanShare, serverCanShare);
   const base = origin ?? browserOrigin;
   const [copied, setCopied] = useState(false);
 
   const link = shareUrl ?? (base ? circleUrl(base, poolId) : "");
   const text = inviteText(poolId, name);
-  const ready = link !== "" && base !== "";
 
   async function copy() {
     if (!link) return;
@@ -48,49 +51,54 @@ export function ShareBlink({ poolId, name, shareUrl, origin, className }: Props)
     }
   }
 
+  async function share() {
+    if (!link) return;
+    try {
+      await navigator.share({ title: name ? `Join ${name} on LuckySave` : "Join my LuckySave circle", text, url: link });
+    } catch (err) {
+      // AbortError: the share sheet was closed. Anything else: copying still gets the link out.
+      if ((err as { name?: string } | null)?.name !== "AbortError") void copy();
+    }
+  }
+
   return (
     <div className={cx("space-y-3", className)}>
       <p className="truncate rounded-2xl border border-line bg-paper px-4 py-2.5 font-mono text-xs text-muted" title={link}>
-        {link || " "}
+        {link || " "}
       </p>
 
-      <Button block onClick={() => void copy()} disabled={!link}>
-        <CopyIcon />
-        <span aria-live="polite">{copied ? "Link copied" : "Copy invite link"}</span>
-      </Button>
+      <div className="flex gap-2">
+        <Button className="min-w-0 flex-1 px-4" onClick={() => void copy()} disabled={!link}>
+          <CopyIcon />
+          <span aria-live="polite">{copied ? "Link copied" : "Copy invite link"}</span>
+        </Button>
+        {canShare && (
+          <Button variant="secondary" className="shrink-0 px-4" onClick={() => void share()} disabled={!link} title="Share with another app">
+            <ShareIcon />
+            {/* Icon only on the narrowest phones, so both buttons fit on one line. */}
+            <span className="sr-only min-[400px]:not-sr-only">Share…</span>
+          </Button>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <ShareButton href={ready ? shareOnXUrl(link, text) : ""}>
+        <ShareButton href={link ? shareOnXUrl(link, text) : ""}>
           <XIcon />
           Share on X
         </ShareButton>
-        <ShareButton href={ready ? shareOnWhatsAppUrl(link, text) : ""}>
+        <ShareButton href={link ? shareOnWhatsAppUrl(link, text) : ""}>
           <ChatIcon />
           WhatsApp
         </ShareButton>
       </div>
 
       <p className="text-xs leading-relaxed text-muted">
-        Wallet users can open the invite and approve a devnet transaction. In WhatsApp, it opens the circle page.
+        The link opens this circle&apos;s page, and chats and X show it with a picture of the prize pot. It&apos;s also a
+        Solana Action, so apps that support Blinks can turn it into a card with Save buttons.{" "}
+        <a href="#blink" className="font-semibold text-ink underline-offset-2 hover:underline">
+          See the card
+        </a>
       </p>
-
-      {ready && (
-        <div className="text-xs leading-relaxed text-muted">
-          <a
-            href={dialToUrl(blinkApiUrl(base, poolId))}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center gap-1 font-semibold text-ink underline-offset-2 hover:underline"
-          >
-            <BoltIcon />
-            Preview the wallet invite
-          </a>
-          <p>
-            Opens dial.to, a third-party blink viewer that may be offline.
-            {isMockMode && <span className="text-gold"> Sample mode: the invite previews, but saving through it is off.</span>}
-          </p>
-        </div>
-      )}
     </div>
   );
 }
@@ -126,10 +134,11 @@ function CopyIcon() {
   );
 }
 
-function BoltIcon() {
+function ShareIcon() {
   return (
-    <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="currentColor">
-      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" />
+    <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 15V4m0 0L8 8m4-4 4 4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 11H6a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-2" strokeLinecap="round" />
     </svg>
   );
 }

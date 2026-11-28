@@ -7,6 +7,11 @@
  * round. It stands in for the interest savings would earn on mainnet, and the
  * app labels the prize as sponsor-funded. Savers' deposits are never touched.
  *
+ * The gift is signed with a name, like any sponsor's (lib/sponsor.ts): an SPL
+ * Memo "LuckySave sponsor: LuckySave devnet sponsor", signed by the sponsor
+ * wallet, in the same transaction as `fund_prize`. So the circle page and the
+ * winners wall can say who paid for the prize, from the chain alone.
+ *
  * The faucet wallet also hands out test dollars, and at 10-minute draws the
  * sponsor prize alone would spend $6 an hour, so it always leaves ten faucet
  * grants ($20 at the default $2) for testers: below that the prize pauses
@@ -15,6 +20,7 @@
 import type { Program } from "@anchor-lang/core";
 import { PublicKey, type Connection, type Keypair, type TransactionInstruction } from "@solana/web3.js";
 import { buildFundPrizeIx, fetchTokenBalance, type PoolView } from "../program";
+import { buildSponsorMemoIx } from "../sponsor";
 import { getFaucet, serverEnv } from "./env";
 import { refundRateLimit, takeLimits } from "./http";
 
@@ -22,6 +28,8 @@ const HOUR = 60 * 60_000;
 const ZERO = BigInt(0);
 /** Faucet grants the sponsor prize always leaves in the wallet, for testers. */
 const GRANTS_KEPT_FOR_TESTERS = BigInt(10);
+/** The public name on the app's sponsor prizes (memo "LuckySave sponsor: LuckySave devnet sponsor"). */
+export const APP_SPONSOR_NAME = "LuckySave devnet sponsor";
 
 /** Test dollars (base units) the sponsor prize never spends: ten faucet grants. */
 export function keptForFaucet(): bigint {
@@ -29,7 +37,8 @@ export function keptForFaucet(): bigint {
 }
 
 export type SponsorPrize = {
-  ix: TransactionInstruction;
+  /** `fund_prize`, then the memo that names the sponsor: send both in one transaction, in this order. */
+  ixs: TransactionInstruction[];
   /** Fee payer first, then the sponsor (one key when they are the same). */
   signers: Keypair[];
   amount: bigint;
@@ -49,10 +58,10 @@ export function needsSponsorPrize(pool: Pick<PoolView, "status" | "prizePot" | "
 }
 
 /**
- * The `fund_prize` instruction for the sponsor prize, or null when it is not
- * needed, was already added this round (per server instance), the hourly
- * budget (12) is used up, or paying it would leave the sponsor (faucet) wallet
- * with less than ten faucet grants of test dollars.
+ * The sponsor prize's instructions (`fund_prize` and its name memo), or null
+ * when it is not needed, was already added this round (per server instance),
+ * the hourly budget (12) is used up, or paying it would leave the sponsor
+ * (faucet) wallet with less than ten faucet grants of test dollars.
  */
 export async function prepareSponsorPrize(
   connection: Connection,
@@ -75,6 +84,7 @@ export async function prepareSponsorPrize(
     release();
     return null;
   }
-  const ix = await buildFundPrizeIx(program, { funder: sponsor.publicKey, pool, amount });
-  return { ix, signers: [feePayer, sponsor], amount, release };
+  const fund = await buildFundPrizeIx(program, { funder: sponsor.publicKey, pool, amount });
+  const memo = buildSponsorMemoIx(APP_SPONSOR_NAME, sponsor.publicKey);
+  return { ixs: [fund, memo], signers: [feePayer, sponsor], amount, release };
 }

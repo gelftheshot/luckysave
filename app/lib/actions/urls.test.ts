@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ACTIONS_JSON, actionJson } from "./spec";
+import * as urls from "./urls";
 import {
   blinkApiUrl,
   circleUrl,
-  dialToUrl,
+  LIVE_ORIGIN,
+  matchActionsRule,
+  publicOrigin,
   shareMessage,
   shareOnWhatsAppUrl,
   shareOnXUrl,
@@ -20,17 +23,6 @@ describe("blink links", () => {
     expect(solanaActionUrl(blinkApiUrl(ORIGIN, 7))).toBe(
       "solana-action:https://luckysave.example/api/actions/join?pool=7",
     );
-  });
-
-  it("builds the dial.to devnet link with a URL-encoded action", () => {
-    const url = dialToUrl(blinkApiUrl(ORIGIN, 7));
-    expect(url).toBe(
-      "https://dial.to/?action=solana-action:https%3A%2F%2Fluckysave.example%2Fapi%2Factions%2Fjoin%3Fpool%3D7&cluster=devnet",
-    );
-    // A blink client reads `action` back as the exact solana-action: URL.
-    const parsed = new URL(url);
-    expect(parsed.searchParams.get("action")).toBe("solana-action:https://luckysave.example/api/actions/join?pool=7");
-    expect(parsed.searchParams.get("cluster")).toBe("devnet");
   });
 
   it("builds X and WhatsApp share links", () => {
@@ -51,28 +43,62 @@ describe("blink links", () => {
     expect(wa.searchParams.get("text")).toBe(`${text} ${link}`);
     expect(shareOnWhatsAppUrl(link, "a b")).toContain("text=a%20b%20https");
   });
+
+  it("sends nobody to a third-party blink viewer", () => {
+    // dial.to answered 403 for this Action, so the app draws the Blink itself (components/BlinkPreview).
+    expect(Object.keys(urls)).not.toContain("dialToUrl");
+    const link = circleUrl(ORIGIN, 7);
+    for (const url of [shareOnXUrl(link, "hi"), shareOnWhatsAppUrl(link, "hi"), blinkApiUrl(ORIGIN, 7)]) {
+      expect(url).not.toMatch(/dial\.to|dialect/i);
+    }
+  });
 });
 
-/** Dialect's mapping (blinks-core BlinksURLMapper) for relative rules, used to check our actions.json. */
-function mapWithRules(siteUrl: string): string | null {
-  const url = new URL(siteUrl);
-  for (const rule of ACTIONS_JSON.rules) {
-    const pattern = new RegExp(`^${rule.pathPattern.replace(/\*\*/g, "(.*)").replace(/\/(\*)/g, "/([^/]+)")}$`);
-    const match = url.pathname.match(pattern);
-    if (!match) continue;
-    let mapped = rule.apiPath;
-    for (const group of match.slice(1)) mapped = mapped.replace(/\*+/, group);
-    return `${url.origin}${mapped}${url.search}`;
-  }
-  return null;
-}
+describe("publicOrigin", () => {
+  it("uses the production host when there is one", () => {
+    expect(publicOrigin("luckysave-lovat.vercel.app")).toBe("https://luckysave-lovat.vercel.app");
+    expect(publicOrigin(" LuckySave.Example ")).toBe("https://luckysave.example");
+    expect(publicOrigin("https://luckysave.example/")).toBe("https://luckysave.example");
+  });
+
+  it("falls back to the live site for a missing or odd value", () => {
+    expect(LIVE_ORIGIN).toBe("https://luckysave-lovat.vercel.app");
+    for (const raw of [undefined, null, "", "   ", "localhost", "not a host", "evil.example/path", "javascript:alert(1)"]) {
+      expect(publicOrigin(raw)).toBe(LIVE_ORIGIN);
+    }
+  });
+
+  it("makes a circle link a phone can open", () => {
+    expect(circleUrl(publicOrigin(undefined), "14404972323098870850")).toBe(
+      "https://luckysave-lovat.vercel.app/c/14404972323098870850",
+    );
+  });
+});
 
 describe("actions.json", () => {
+  const map = (siteUrl: string) => matchActionsRule(siteUrl, ACTIONS_JSON.rules)?.apiUrl ?? null;
+
   it("maps circle links to the join action and passes the API through", () => {
-    expect(mapWithRules(circleUrl(ORIGIN, 7))).toBe(blinkApiUrl(ORIGIN, 7));
-    expect(mapWithRules(`${ORIGIN}/api/actions/join?pool=7&amount=5`)).toBe(`${ORIGIN}/api/actions/join?pool=7&amount=5`);
-    expect(mapWithRules(`${ORIGIN}/app`)).toBeNull();
-    expect(mapWithRules(`${ORIGIN}/c/7/extra`)).toBeNull();
+    expect(map(circleUrl(ORIGIN, 7))).toBe(blinkApiUrl(ORIGIN, 7));
+    expect(map(`${ORIGIN}/api/actions/join?pool=7&amount=5`)).toBe(`${ORIGIN}/api/actions/join?pool=7&amount=5`);
+    expect(map(`${ORIGIN}/app`)).toBeNull();
+    expect(map(`${ORIGIN}/c/7/extra`)).toBeNull();
+    expect(map(`${ORIGIN}/c/`)).toBeNull();
+  });
+
+  it("says which rule matched", () => {
+    const match = matchActionsRule(circleUrl(ORIGIN, "14404972323098870850"), ACTIONS_JSON.rules);
+    expect(match?.rule).toEqual({ pathPattern: "/c/*", apiPath: "/api/actions/join?pool=*" });
+    expect(match?.apiUrl).toBe(blinkApiUrl(ORIGIN, "14404972323098870850"));
+  });
+
+  it("keeps an absolute apiPath as it is and skips broken rules", () => {
+    const rules = [
+      { pathPattern: "/(", apiPath: "/never" },
+      { pathPattern: "/x/*", apiPath: "https://api.example/act/*" },
+    ];
+    expect(matchActionsRule(`${ORIGIN}/x/9?ref=1`, rules)?.apiUrl).toBe("https://api.example/act/9");
+    expect(matchActionsRule("not a url", rules)).toBeNull();
   });
 
   it("uses relative apiPaths (clients drop the query of absolute ones)", () => {

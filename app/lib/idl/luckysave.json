@@ -8,6 +8,372 @@
   },
   "instructions": [
     {
+      "name": "close_fair_draw",
+      "docs": [
+        "Returns the vault's leftover to the organizer's ATA and marks the draw",
+        "Closed: once every recipient is paid (at once for allocation-only",
+        "draws), `FAIR_PAYOUT_GRACE_SECS` after the pick even with some unpaid,",
+        "or after the deadline if nobody is on the list. Signer: organizer."
+      ],
+      "discriminator": [
+        88,
+        1,
+        214,
+        50,
+        59,
+        136,
+        231,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "organizer",
+          "docs": [
+            "Pays for its own token account if it does not exist yet."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "organizer_token_account",
+          "docs": [
+            "The leftover can only go here: ATA(organizer, mint)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "organizer"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "commit_fair_draw",
+      "docs": [
+        "Locks the applicant list (`list_hash`) and sets the target slot, at or",
+        "after the deadline. Lowers `winners_wanted` to the grants the vault can",
+        "pay, if fewer. Permissionless."
+      ],
+      "discriminator": [
+        5,
+        202,
+        115,
+        119,
+        113,
+        113,
+        137,
+        153
+      ],
+      "accounts": [
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The grant vault: its balance decides how many grants are on offer."
+          ],
+          "relations": [
+            "fair_draw"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_fair_draw",
+      "docs": [
+        "Posts a grant draw: the FairDraw PDA `[\"fair\", organizer,",
+        "u64_le(draw_id)]` and its vault ATA. Permissionless; the signer",
+        "becomes the organizer. `name`: trimmed, 1 to 32 bytes",
+        "(`InvalidFairName`); `criteria`: trimmed, at most 200 bytes",
+        "(`InvalidCriteria`); `amount_per_winner`: USDC base units, 0 =",
+        "allocation only; `winners_wanted`: 1 to 20; `closes_at`: unix seconds,",
+        "in the future and at most 365 days ahead (`InvalidDeadline`);",
+        "`relayer`: the key that must co-sign every entry (the app's server",
+        "key; an organizer who wants no server names its own key)."
+      ],
+      "discriminator": [
+        102,
+        91,
+        93,
+        255,
+        79,
+        142,
+        253,
+        105
+      ],
+      "accounts": [
+        {
+          "name": "organizer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "organizer"
+              },
+              {
+                "kind": "arg",
+                "path": "draw_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "ATA(fair draw PDA, mint): the grant vault. USDC sent to the fair draw's",
+            "address lands here. `init_if_needed`: anyone can create this ATA in",
+            "advance (only the fair draw PDA controls it), and that must not block",
+            "creation."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "fair_draw"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "draw_id",
+          "type": "u64"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "criteria",
+          "type": "string"
+        },
+        {
+          "name": "amount_per_winner",
+          "type": "u64"
+        },
+        {
+          "name": "winners_wanted",
+          "type": "u8"
+        },
+        {
+          "name": "closes_at",
+          "type": "i64"
+        },
+        {
+          "name": "relayer",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "credit_deposit",
       "docs": [
         "Credits USDC that already arrived in the vault to `owner`. Signer:",
@@ -308,6 +674,200 @@
       "args": []
     },
     {
+      "name": "enter_fair_draw",
+      "docs": [
+        "Applies `entrant`, for free. Signer: the entrant itself (via 0) or the",
+        "draw's relayer (via 1, for verified Google sign-ins), and in both cases",
+        "the draw's relayer co-signs (`relayer`). Before `closes_at`."
+      ],
+      "discriminator": [
+        93,
+        12,
+        156,
+        174,
+        251,
+        66,
+        79,
+        96
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "relayer",
+          "docs": [
+            "The draw's relayer, co-signing every entry."
+          ],
+          "signer": true
+        },
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "entrant",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "fund_fair_draw",
+      "docs": [
+        "Adds USDC from the funder's ATA to the grant vault. Anyone, while Open.",
+        "Leftovers, and the whole balance of a draw nobody is on at the",
+        "deadline, go to the organizer at close."
+      ],
+      "discriminator": [
+        246,
+        15,
+        243,
+        11,
+        56,
+        145,
+        223,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "fair_draw",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "funder_token_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "funder"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "fund_prize",
       "docs": [
         "Adds to the prize pot from the funder's ATA. Anyone."
@@ -576,6 +1136,160 @@
       ]
     },
     {
+      "name": "pay_fair_winner",
+      "docs": [
+        "Pays the recipient at `winner_index` (pick order) `amount_per_winner`",
+        "from the vault, into ATA(recipient, mint), created if missing (paid by",
+        "the caller). Once per recipient. Permissionless."
+      ],
+      "discriminator": [
+        132,
+        40,
+        71,
+        138,
+        252,
+        192,
+        109,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone: pays the fee, and the rent of the recipient's token account if",
+            "it does not exist yet."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "winner",
+          "docs": [
+            "`winner_index` (checked in the handler), and it selects the",
+            "destination ATA."
+          ]
+        },
+        {
+          "name": "winner_token_account",
+          "docs": [
+            "The money can only go here: ATA(winner, mint)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "winner"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "winner_index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "rearm_draw",
       "docs": [
         "Sets a new target slot once the draw window has passed (exactly when",
@@ -616,6 +1330,179 @@
         },
         {
           "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "rearm_fair_draw",
+      "docs": [
+        "Sets a new target slot once the reveal window has passed (exactly when",
+        "`reveal_fair_draw` fails with `RevealExpired`). Permissionless."
+      ],
+      "discriminator": [
+        21,
+        48,
+        15,
+        222,
+        238,
+        198,
+        232,
+        46
+      ],
+      "accounts": [
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "remove_entrant",
+      "docs": [
+        "Removes an applicant before `closes_at`, with the hash of the",
+        "published reason (emitted in `EntrantRemoved`). Signer: organizer."
+      ],
+      "discriminator": [
+        112,
+        75,
+        167,
+        218,
+        74,
+        185,
+        184,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "organizer",
+          "signer": true,
+          "relations": [
+            "fair_draw"
+          ]
+        },
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "entrant",
+          "type": "pubkey"
+        },
+        {
+          "name": "reason_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_fair_draw",
+      "docs": [
+        "Picks the recipients from two slot hashes (the first blocks at or after",
+        "`target_slot` and `target_slot + LEADER_GAP_SLOTS`). Permissionless."
+      ],
+      "discriminator": [
+        139,
+        149,
+        63,
+        12,
+        109,
+        206,
+        48,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "fair_draw",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  102,
+                  97,
+                  105,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.organizer",
+                "account": "FairDraw"
+              },
+              {
+                "kind": "account",
+                "path": "fair_draw.draw_id",
+                "account": "FairDraw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "docs": [
+            "parsed by `draw_window` (too large to deserialize as a whole)."
+          ],
           "address": "SysvarS1otHashes111111111111111111111111111"
         }
       ],
@@ -1080,6 +1967,19 @@
       ]
     },
     {
+      "name": "FairDraw",
+      "discriminator": [
+        113,
+        112,
+        207,
+        185,
+        185,
+        75,
+        235,
+        49
+      ]
+    },
+    {
       "name": "Pool",
       "discriminator": [
         241,
@@ -1144,6 +2044,110 @@
         79,
         19,
         122
+      ]
+    },
+    {
+      "name": "EntrantRemoved",
+      "discriminator": [
+        231,
+        188,
+        77,
+        201,
+        54,
+        78,
+        155,
+        13
+      ]
+    },
+    {
+      "name": "FairDrawClosed",
+      "discriminator": [
+        127,
+        94,
+        207,
+        243,
+        157,
+        124,
+        112,
+        138
+      ]
+    },
+    {
+      "name": "FairDrawCommitted",
+      "discriminator": [
+        97,
+        139,
+        203,
+        7,
+        195,
+        146,
+        26,
+        106
+      ]
+    },
+    {
+      "name": "FairDrawCreated",
+      "discriminator": [
+        241,
+        62,
+        95,
+        16,
+        66,
+        193,
+        246,
+        232
+      ]
+    },
+    {
+      "name": "FairDrawFunded",
+      "discriminator": [
+        143,
+        87,
+        151,
+        148,
+        95,
+        79,
+        201,
+        251
+      ]
+    },
+    {
+      "name": "FairDrawRevealed",
+      "discriminator": [
+        133,
+        21,
+        140,
+        99,
+        111,
+        185,
+        203,
+        70
+      ]
+    },
+    {
+      "name": "FairEntered",
+      "discriminator": [
+        63,
+        36,
+        140,
+        181,
+        173,
+        158,
+        105,
+        194
+      ]
+    },
+    {
+      "name": "FairWinnerPaid",
+      "discriminator": [
+        179,
+        37,
+        0,
+        240,
+        126,
+        207,
+        178,
+        42
       ]
     },
     {
@@ -1286,6 +2290,116 @@
       "code": 6019,
       "name": "DepositBoxEmpty",
       "msg": "Nothing to sweep: no USDC has arrived in this saver's deposit box yet"
+    },
+    {
+      "code": 6020,
+      "name": "FairNotOpen",
+      "msg": "This grant draw is not open: its applicant list is already locked"
+    },
+    {
+      "code": 6021,
+      "name": "FairClosedForEntries",
+      "msg": "This grant draw's deadline has passed: applications and removals closed then"
+    },
+    {
+      "code": 6022,
+      "name": "FairFull",
+      "msg": "This grant draw is full: it already has the maximum of 200 applicants"
+    },
+    {
+      "code": 6023,
+      "name": "AlreadyEntered",
+      "msg": "This wallet has already applied to this grant draw"
+    },
+    {
+      "code": 6024,
+      "name": "NotEntrant",
+      "msg": "This wallet is not on the applicant list"
+    },
+    {
+      "code": 6025,
+      "name": "FairNotCommitted",
+      "msg": "The recipients can only be picked once the applicant list is locked (commit_fair_draw), and only once"
+    },
+    {
+      "code": 6026,
+      "name": "FairNotRevealed",
+      "msg": "The recipients have not been picked yet"
+    },
+    {
+      "code": 6027,
+      "name": "Underfunded",
+      "msg": "The grant vault does not hold enough USDC to pay every recipient (an invariant check: the lock picks only as many recipients as the vault can pay)"
+    },
+    {
+      "code": 6028,
+      "name": "AlreadyPaid",
+      "msg": "This recipient has already been paid"
+    },
+    {
+      "code": 6029,
+      "name": "NothingToPay",
+      "msg": "This draw hands out allocations only (0 USDC per recipient): there is nothing to fund or pay"
+    },
+    {
+      "code": 6030,
+      "name": "InvalidWinnersWanted",
+      "msg": "The number of grants (winners_wanted) must be between 1 and 20"
+    },
+    {
+      "code": 6031,
+      "name": "InvalidCriteria",
+      "msg": "The criteria must be at most 200 bytes long, not counting spaces at either end (emoji and accented letters take 2 to 4 bytes each)"
+    },
+    {
+      "code": 6032,
+      "name": "InvalidFairName",
+      "msg": "The grant name must be 1 to 32 bytes long, not counting spaces at either end (emoji and accented letters take 2 to 4 bytes each)"
+    },
+    {
+      "code": 6033,
+      "name": "InvalidDeadline",
+      "msg": "The deadline (closes_at, unix seconds) must be in the future and at most 365 days ahead"
+    },
+    {
+      "code": 6034,
+      "name": "DeadlineNotReached",
+      "msg": "Applications are still open: the applicant list can be locked only at or after the deadline"
+    },
+    {
+      "code": 6035,
+      "name": "NoEntrants",
+      "msg": "Nobody applied, so there is no applicant list to lock: the organizer can close the draw and reclaim the funds"
+    },
+    {
+      "code": 6036,
+      "name": "RevealExpired",
+      "msg": "The reveal window has passed (the target slot hash is no longer available): call rearm_fair_draw"
+    },
+    {
+      "code": 6037,
+      "name": "FairRearmNotAllowed",
+      "msg": "rearm_fair_draw is only allowed once the reveal window has passed (exactly when reveal_fair_draw fails with RevealExpired); until then, call reveal_fair_draw"
+    },
+    {
+      "code": 6038,
+      "name": "NotAWinner",
+      "msg": "There is no recipient at that position, or this wallet is not that recipient"
+    },
+    {
+      "code": 6039,
+      "name": "CloseNotAllowed",
+      "msg": "The draw can be closed only once every recipient has been paid or 30 days after the pick (at once for allocation-only draws), or after the deadline if nobody is on the list"
+    },
+    {
+      "code": 6040,
+      "name": "RemovedByOrganizer",
+      "msg": "The organizer removed this wallet from this grant draw, so it cannot apply again"
+    },
+    {
+      "code": 6041,
+      "name": "TooManyRemovals",
+      "msg": "Reserved: no longer returned (removals before the deadline are never refused; only the first 50 removed wallets are remembered)"
     }
   ],
   "types": [
@@ -1559,6 +2673,631 @@
           },
           {
             "name": "snapshot_total",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EntrantRemoved",
+      "docs": [
+        "The organizer removed an applicant before the list was locked."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "entrant",
+            "type": "pubkey"
+          },
+          {
+            "name": "reason_hash",
+            "docs": [
+              "sha256 of the organizer's published reason (the text stays off-chain)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "entrants",
+            "docs": [
+              "Applicants left on the list."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairDraw",
+      "docs": [
+        "PDA `[\"fair\", organizer, draw_id.to_le_bytes()]`. A grant draw: its",
+        "applicants, the locked list's hash, the draw inputs and the recipients.",
+        "Its vault is ATA(fair draw PDA, mint). The account is never closed, so",
+        "anyone can re-verify the draw later.",
+        "",
+        "Fixed-size fields come first, so each keeps a fixed offset, usable in",
+        "`memcmp` filters (counting the 8-byte discriminator): `organizer` at byte",
+        "8, `draw_id` 40, `relayer` 48, `mint` 80, `vault` 112, `status` 145 (one",
+        "byte: 0 Open, 1 Committed, 2 Revealed, 3 Closed), `rearms` 339. The",
+        "variable-length fields come last, from `name` at 341."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "organizer",
+            "docs": [
+              "The sponsor who posted the draw: may remove applicants before the",
+              "deadline, and close the draw."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "draw_id",
+            "type": "u64"
+          },
+          {
+            "name": "relayer",
+            "docs": [
+              "Server key: co-signs every entry (after its rate limit), and may",
+              "enter applicants for verified Google sign-ins on its own."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "docs": [
+              "ATA(fair draw PDA, mint): the grant vault."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "FairStatus"
+              }
+            }
+          },
+          {
+            "name": "amount_per_winner",
+            "docs": [
+              "USDC base units paid to each recipient; 0 = allocation only (school",
+              "seats, housing units, turn order): nothing is funded or paid."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "winners_wanted",
+            "docs": [
+              "`1..=MAX_FAIR_WINNERS` at creation. The lock lowers it to the number",
+              "of grants the vault can pay, if that is fewer (possibly 0), so after",
+              "the lock it is the number of grants on offer. The draw picks",
+              "`min(winners_wanted, applicants)`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "closes_at",
+            "docs": [
+              "Unix seconds. Applications and removals are accepted while",
+              "`now < closes_at`; the list can be locked at or after it, and from",
+              "then on it cannot change."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "committed_at",
+            "docs": [
+              "When the list was locked (0 before)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "revealed_at",
+            "docs": [
+              "When the recipients were picked (0 before)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "list_hash",
+            "docs": [
+              "sha256 of the locked applicant wallets, in list order (zero before the lock)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "target_slot",
+            "docs": [
+              "Set by `commit_fair_draw` (and `rearm_fair_draw`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "hash_slot_a",
+            "docs": [
+              "Slot of hash A: the first block at or after `target_slot`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash_a",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "hash_slot_b",
+            "docs": [
+              "Slot of hash B: the first block at or after",
+              "`target_slot + LEADER_GAP_SLOTS`, normally from another leader than A."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash_b",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "random",
+            "docs": [
+              "`sha256(slot_hash_a || slot_hash_b || fair_draw || list_hash)`."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "rearms",
+            "docs": [
+              "How many times `rearm_fair_draw` set a new target slot (0 normally;",
+              "saturates at `u16::MAX`). A re-arm follows a reveal nobody sent in",
+              "time, so a high count is worth a look in the verify panel."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "Display name: trimmed, 1 to `MAX_NAME_LEN` bytes of UTF-8. Not unique",
+              "and not verified."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "criteria",
+            "docs": [
+              "Eligibility criteria, published up front: trimmed, at most",
+              "`MAX_CRITERIA_LEN` bytes of UTF-8."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "entrants",
+            "docs": [
+              "The applicants, in entry order. Locked by `commit_fair_draw`."
+            ],
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "FairEntrant"
+                }
+              }
+            }
+          },
+          {
+            "name": "winners",
+            "docs": [
+              "The recipients: indexes into `entrants`, in pick order."
+            ],
+            "type": {
+              "vec": "u16"
+            }
+          },
+          {
+            "name": "paid",
+            "docs": [
+              "`paid[i]`: recipient `winners[i]` has been paid. Always false in an",
+              "allocation-only draw."
+            ],
+            "type": {
+              "vec": "bool"
+            }
+          },
+          {
+            "name": "removed",
+            "docs": [
+              "The first `MAX_FAIR_REMOVED` wallets the organizer removed: they",
+              "cannot apply again. Later removals are not remembered. Every removal,",
+              "with its reason hash, is also an `EntrantRemoved` event."
+            ],
+            "type": {
+              "vec": "pubkey"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairDrawClosed",
+      "docs": [
+        "`close_fair_draw` returned what was left in the vault to the organizer."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          },
+          {
+            "name": "reclaimed",
+            "docs": [
+              "USDC base units returned to the organizer's token account."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairDrawCommitted",
+      "docs": [
+        "Emitted by `commit_fair_draw` (the list is locked), and again by",
+        "`rearm_fair_draw` with the new target slot."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "entrants",
+            "docs": [
+              "Applicants on the locked list."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "list_hash",
+            "docs": [
+              "sha256 of the locked list's wallets, in order."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "target_slot",
+            "type": "u64"
+          },
+          {
+            "name": "winners_to_pick",
+            "docs": [
+              "Recipients the reveal will pick: min(winners_wanted, entrants), where",
+              "the lock lowered winners_wanted to the grants the vault can pay."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "rearms",
+            "docs": [
+              "0 from the commit; n from the n-th `rearm_fair_draw`."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairDrawCreated",
+      "docs": [
+        "`create_fair_draw` posted a grant draw."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "organizer",
+            "type": "pubkey"
+          },
+          {
+            "name": "draw_id",
+            "type": "u64"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "relayer",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount_per_winner",
+            "docs": [
+              "USDC base units per recipient; 0 = allocation only (no payments)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "winners_wanted",
+            "type": "u8"
+          },
+          {
+            "name": "closes_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairDrawFunded",
+      "docs": [
+        "`fund_fair_draw` added USDC to the grant vault."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "funder",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "vault_balance",
+            "docs": [
+              "The vault balance after this deposit."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairDrawRevealed",
+      "docs": [
+        "`reveal_fair_draw` picked the recipients: the same inputs and outcome as",
+        "the FairDraw account."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "list_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "hash_slot_a",
+            "docs": [
+              "Slot of hash A: the first block at or after `target_slot`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash_a",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "hash_slot_b",
+            "docs": [
+              "Slot of hash B: the first block at or after `target_slot + LEADER_GAP_SLOTS`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash_b",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "random",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "winners",
+            "docs": [
+              "Indexes into the locked applicant list, in pick order."
+            ],
+            "type": {
+              "vec": "u16"
+            }
+          },
+          {
+            "name": "wallets",
+            "docs": [
+              "The recipients' wallets, in the same order."
+            ],
+            "type": {
+              "vec": "pubkey"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairEntered",
+      "docs": [
+        "An applicant joined the list."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "entrant",
+            "type": "pubkey"
+          },
+          {
+            "name": "via",
+            "docs": [
+              "0 = signed by the applicant's own wallet, 1 = entered by the draw's",
+              "relayer (a verified Google sign-in)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "entrants",
+            "docs": [
+              "Applicants on the list after this entry."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairEntrant",
+      "docs": [
+        "One applicant."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "via",
+            "docs": [
+              "`FAIR_VIA_SELF` (0): the wallet signed itself. `FAIR_VIA_RELAYER` (1):",
+              "the draw's relayer entered it for a verified Google sign-in."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Committed"
+          },
+          {
+            "name": "Revealed"
+          },
+          {
+            "name": "Closed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FairWinnerPaid",
+      "docs": [
+        "`pay_fair_winner` paid one recipient from the grant vault."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fair_draw",
+            "type": "pubkey"
+          },
+          {
+            "name": "winner_index",
+            "docs": [
+              "Position in `FairDraw.winners` (pick order)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
             "type": "u64"
           }
         ]
@@ -1876,6 +3615,44 @@
       "value": "[100, 114, 97, 119]"
     },
     {
+      "name": "FAIR_PAYOUT_GRACE_SECS",
+      "docs": [
+        "After the recipients are picked, anyone can pay them for this long (30",
+        "days, in seconds) before the organizer may close the draw with some still",
+        "unpaid (a recipient whose token account cannot receive, for example a",
+        "frozen one or one whose owner was changed, must not lock the vault forever)."
+      ],
+      "type": "i64",
+      "value": "2592000"
+    },
+    {
+      "name": "FAIR_SEED",
+      "docs": [
+        "Seed of a FairDraw PDA: `[\"fair\", organizer, draw_id.to_le_bytes()]`",
+        "(draw_id: u64). Its vault is ATA(fair draw PDA, mint)."
+      ],
+      "type": "bytes",
+      "value": "[102, 97, 105, 114]"
+    },
+    {
+      "name": "FAIR_VIA_RELAYER",
+      "docs": [
+        "`FairEntrant.via` for an applicant entered by the draw's relayer (a",
+        "verified Google sign-in, whose wallet cannot sign program instructions)."
+      ],
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "FAIR_VIA_SELF",
+      "docs": [
+        "`FairEntrant.via` for an applicant whose own wallet signed `enter_fair_draw`",
+        "(co-signed by the draw's relayer)."
+      ],
+      "type": "u8",
+      "value": "0"
+    },
+    {
       "name": "LEADER_GAP_SLOTS",
       "docs": [
         "Distance between the draw's two slot hashes. `draw` mixes hash A, from the",
@@ -1888,6 +3665,14 @@
       "value": "8"
     },
     {
+      "name": "MAX_CRITERIA_LEN",
+      "docs": [
+        "Longest eligibility criteria text, in bytes of UTF-8 after trimming."
+      ],
+      "type": "u16",
+      "value": "200"
+    },
+    {
       "name": "MAX_DRAW_INTERVAL_SECS",
       "docs": [
         "Longest allowed `draw_interval_secs` (30 days). `update_settings` also",
@@ -1895,6 +3680,43 @@
       ],
       "type": "i64",
       "value": "2592000"
+    },
+    {
+      "name": "MAX_FAIR_ENTRANTS",
+      "docs": [
+        "Most applicants one fair draw can hold (keeps the account under the",
+        "10,240 bytes an instruction can allocate)."
+      ],
+      "type": "u16",
+      "value": "200"
+    },
+    {
+      "name": "MAX_FAIR_OPEN_SECS",
+      "docs": [
+        "A fair draw's deadline (`closes_at`) is at most this far ahead of its",
+        "creation (365 days, in seconds)."
+      ],
+      "type": "i64",
+      "value": "31536000"
+    },
+    {
+      "name": "MAX_FAIR_REMOVED",
+      "docs": [
+        "Removed applicants a fair draw remembers, so they cannot apply again: the",
+        "first this many. The organizer can always remove more before the deadline",
+        "(to free places), but those wallets are not remembered."
+      ],
+      "type": "u16",
+      "value": "50"
+    },
+    {
+      "name": "MAX_FAIR_WINNERS",
+      "docs": [
+        "Most recipients (grants) one fair draw can pick: `winners_wanted` is",
+        "`1..=MAX_FAIR_WINNERS`."
+      ],
+      "type": "u8",
+      "value": "20"
     },
     {
       "name": "MAX_NAME_LEN",

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { JoinQr } from "@/components/JoinQr";
+import { circleUrl, publicOrigin } from "@/lib/actions/urls";
 import { parsePoolId } from "@/lib/circles";
 import { circleNameForPreview } from "@/lib/server/circle";
 import { CircleClient } from "./circle-client";
@@ -27,18 +29,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `Join ${label} on LuckySave`;
   const description =
     "A prize-linked savings circle on Solana devnet, with test tokens. Save together, withdraw while the circle is open, and one saver wins each draw's prize. Your deposit is never used for prizes.";
-  // Relative URLs resolve against the root layout's metadataBase.
-  const image = { url: "/blinks/luckysave-join.png", width: 1024, height: 1024, alt: "Join this Prize Circle on LuckySave" };
+  // No `images` here: opengraph-image.tsx and twitter-image.tsx next to this page draw the circle's
+  // live prize pot, savers and next draw, and Next only uses them when the page sets no images itself.
   return {
     title: label,
     description,
-    openGraph: { title, description, url: `/c/${poolId}`, siteName: "LuckySave", type: "website", images: [image] },
-    twitter: { card: "summary", title, description, images: [image.url] },
+    openGraph: { title, description, url: `/c/${poolId}`, siteName: "LuckySave", type: "website" },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
 export default async function CircleRoute({ params }: Props) {
   const poolId = parsePoolId((await params).poolId);
   if (poolId === null) notFound();
-  return <CircleClient poolId={poolId.toString()} />;
+  // The QR code always points at the public site, so a phone can open it even from a local build.
+  const joinUrl = circleUrl(publicOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL), poolId);
+  return <CircleClient poolId={poolId.toString()} qr={<JoinQr url={joinUrl} poolId={poolId.toString()} />} />;
 }

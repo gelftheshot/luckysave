@@ -170,7 +170,7 @@ export function winsKey(circles: readonly Pick<PoolView, "address" | "round">[])
 
 const cleanOrigin = (origin: string) => origin.trim().replace(/\/+$/, "");
 
-/** The page that verifies a draw: /draws/<round> for the featured circle (it has a share image), else /c/<id>/draws/<round>. */
+/** The page that verifies a draw (both have a share image): /draws/<round> for the featured circle, else /c/<id>/draws/<round>. */
 export function winPath(win: Pick<Win, "featured" | "poolId" | "round">): string {
   return win.featured ? `/draws/${win.round}` : `${circlePath(win.poolId)}/draws/${win.round}`;
 }

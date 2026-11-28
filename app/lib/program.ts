@@ -432,34 +432,54 @@ function toActivity(name: string, data: EventData, signature: string, blockTime:
   }
 }
 
-/** Recent activity of one circle, decoded from the program's events in transaction logs. */
+/**
+ * Pairs each signature with its own transaction, in the order of `signatures`.
+ *
+ * Matched by the transaction's first signature, never by position: the RPC may
+ * answer a batch in any order (JSON-RPC matches answers by id, and web3.js
+ * returns them as they come), so answer i is not always signatures[i].
+ * Signatures the RPC did not return are left out.
+ */
+export function matchTransactions<T extends { transaction: { signatures: readonly string[] } }>(
+  signatures: readonly string[],
+  txs: readonly (T | null)[],
+): { signature: string; tx: T }[] {
+  const bySignature = new Map<string, T>();
+  for (const tx of txs) {
+    const signature = tx?.transaction.signatures[0];
+    if (tx && signature) bySignature.set(signature, tx);
+  }
+  return signatures.flatMap((signature) => {
+    const tx = bySignature.get(signature);
+    return tx ? [{ signature, tx }] : [];
+  });
+}
+
+/** Recent activity of one circle, newest first, decoded from the program's events in transaction logs. */
 export async function fetchActivity(
   connection: Connection,
   limit = 25,
   pool: PublicKey = POOL_ADDRESS,
 ): Promise<ActivityItem[]> {
   const sigs = await connection.getSignaturesForAddress(pool, { limit }, "confirmed");
-  const ok = sigs.filter((s) => !s.err);
+  const ok = sigs.filter((s) => !s.err).map((s) => s.signature);
   if (ok.length === 0) return [];
-  const txs = await connection.getTransactions(
-    ok.map((s) => s.signature),
-    { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
-  );
+  const txs = await connection.getTransactions(ok, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
   const parser = new EventParser(PROGRAM_ID, getProgram(connection).coder);
   const items: ActivityItem[] = [];
-  txs.forEach((tx, idx) => {
-    const logs = tx?.meta?.logMessages;
-    if (!logs) return;
+  for (const { signature, tx } of matchTransactions(ok, txs)) {
+    const logs = tx.meta?.logMessages;
+    if (!logs) continue;
     let i = 0;
     try {
       for (const event of parser.parseLogs(logs)) {
-        const item = toActivity(event.name, event.data as EventData, ok[idx].signature, tx?.blockTime ?? null, i++);
+        const item = toActivity(event.name, event.data as EventData, signature, tx.blockTime ?? null, i++);
         if (item) items.push(item);
       }
     } catch {
       // A log line we cannot decode (e.g. IDL mismatch) should not hide the rest.
     }
-  });
+  }
   return items;
 }
 
@@ -488,30 +508,27 @@ export async function fetchSaverActivity(
     sigs.push(s);
   }
   if (sigs.length === 0) return [];
-  const picked = sigs.slice(0, limit);
-  const txs = await connection.getTransactions(
-    picked.map((s) => s.signature),
-    { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
-  );
+  const picked = sigs.slice(0, limit).map((s) => s.signature);
+  const txs = await connection.getTransactions(picked, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
   const parser = new EventParser(PROGRAM_ID, getProgram(connection).coder);
   const me = owner.toBase58();
   const items: ActivityItem[] = [];
-  txs.forEach((tx, idx) => {
-    const logs = tx?.meta?.logMessages;
-    if (!tx || !logs) return;
+  for (const { signature, tx } of matchTransactions(picked, txs)) {
+    const logs = tx.meta?.logMessages;
+    if (!logs) continue;
     const loaded = tx.meta?.loadedAddresses;
     const keys = [...tx.transaction.message.staticAccountKeys, ...(loaded?.writable ?? []), ...(loaded?.readonly ?? [])];
-    if (!keys.some((k) => k.toBase58() === pool.address)) return;
+    if (!keys.some((k) => k.toBase58() === pool.address)) continue;
     let i = 0;
     try {
       for (const event of parser.parseLogs(logs)) {
-        const item = toActivity(event.name, event.data as EventData, picked[idx].signature, tx.blockTime ?? null, i++);
+        const item = toActivity(event.name, event.data as EventData, signature, tx.blockTime ?? null, i++);
         if (item && (item.kind === "deposit" || item.kind === "withdraw") && item.owner === me) items.push(item);
       }
     } catch {
       // A log line we cannot decode should not hide the rest.
     }
-  });
+  }
   return items;
 }
 

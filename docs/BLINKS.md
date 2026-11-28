@@ -1,23 +1,28 @@
-# Blinks: join a LuckySave circle in one click
+# Blinks: join a LuckySave circle, or apply for a grant, in one click
 
 A **Solana Action** is an API that returns a ready-to-sign transaction. A **blink** is a link to an Action that a
-blink client (dial.to, a wallet or a browser extension) turns into a card with buttons. LuckySave's Action lets anyone
-with a Solana wallet join a circle with one click: **Save 1 USDC**, **Save 5 USDC**, or any other amount.
+blink client (a wallet, a browser extension, or LuckySave's own preview card) turns into a card with buttons.
+LuckySave's join Action lets anyone with a Solana wallet join a circle with one click: **Save 1 USDC**, **Save 5 USDC**,
+or any other amount. Its apply Action lets a wallet apply for a Fair Grants draw ([below](#the-apply-blink-fair-grants)):
+that transaction comes back already signed by LuckySave's relayer, because the program needs the relayer to co-sign
+every application.
 
 | File | What it does |
 | --- | --- |
 | `app/app/api/actions/join/route.ts` | `GET`, `POST` and `OPTIONS /api/actions/join` |
 | `app/lib/actions/join.ts` | The Action: circle card, validation, unsigned `deposit` transaction |
 | `app/lib/actions/spec.ts` | Spec headers, error responses, `actions.json` rules |
-| `app/lib/actions/urls.ts` | `blinkApiUrl`, `circleUrl`, `dialToUrl`, `shareOnXUrl`, `shareOnWhatsAppUrl` (browser-safe) |
+| `app/lib/actions/urls.ts` | `blinkApiUrl`, `circleUrl`, `solanaActionUrl`, `shareOnXUrl`, `shareOnWhatsAppUrl`, `matchActionsRule` (browser-safe) |
 | `app/app/actions.json/route.ts` | `GET /actions.json`, with the CORS headers the spec requires |
-| `app/components/ShareBlink.tsx` | Share buttons for a circle: copy link (the main button), X, WhatsApp, and a secondary dial.to link |
-| `app/components/BlinkPreview.tsx` | "Preview the blink" on the circle page: a minimal Actions client that renders the card and runs its buttons with Phantom |
+| `app/components/ShareBlink.tsx` | Share buttons for a circle: copy link (the main button), X and WhatsApp |
+| `app/components/BlinkPreview.tsx` | The in-app Blink preview on the circle page: a minimal Actions client that renders the card from our own Action, shows its raw Action JSON, and runs its buttons with Phantom |
 | `app/public/blinks/luckysave-join.png` | The card image (1024×1024 PNG) |
+| `app/app/api/actions/apply/route.ts`, `app/lib/actions/apply.ts` | The apply Action for Fair Grants: `GET`, `POST` and `OPTIONS /api/actions/apply`, a transaction partially signed by the relayer |
 | `app/lib/actions/*.test.ts` | Vitest: GET shape, POST validation, headers, link helpers, `actions.json` mapping |
 
 The Action is built with [`@solana/actions`](https://www.npmjs.com/package/@solana/actions) 1.6.6. It depends on
-`@solana/web3.js ^1.61`, so npm dedupes it to the app's 1.98.4. The Action holds no keys and signs nothing.
+`@solana/web3.js ^1.61`, so npm dedupes it to the app's 1.98.4. The join Action holds no keys and signs nothing; the
+apply Action's relayer co-signs only the entry the server built itself.
 
 ## The Action
 
@@ -28,7 +33,7 @@ The Action is built with [`@solana/actions`](https://www.npmjs.com/package/@sola
 - **title:** `Join <circle name> on LuckySave`, or `Join LuckySave Circle #<id>` if the circle has no name.
 - **icon:** `https://<site>/blinks/luckysave-join.png`.
 - **description:** the live stats (prize pot, total saved, number of savers, time to the next draw) and the rules:
-  prize-linked savings, withdraw anytime, deposits never used for prizes, minimum 1 USDC, and when new money starts
+  prize-linked savings, withdraw while the circle is open, deposits never used for prizes, minimum 1 USDC, and when new money starts
   counting (from the draw after next; in the first draw if no draw has happened yet). It also shows the circle number and its creator. Circle names are chosen by
   their creators and are not verified (docs/SPEC.md "Prize circles"), so the card always shows the circle number and
   creator next to the name, and names are cleaned of control, zero-width and bidi characters.
@@ -56,7 +61,7 @@ It answers HTTP 400 with `{ "message": ... }` (an `ActionError`, which the blink
 | `amount` below 1 USDC (`MIN_DEPOSIT`, read from the synced IDL) | "The minimum is 1 USDC." |
 | circle not Open (a draw is running) | "A draw is happening right now..." |
 | circle full and `account` not already saving | "... is full (64 savers)..." |
-| no USDC token account (ATA of the circle's mint) or balance 0 | "You don't have test USDC yet. Get free test USDC at `<site>/app` first." |
+| no USDC token account (ATA of the circle's mint) or balance 0 | "You don't have test USDC yet. Get test USDC at `<site>/app` first." |
 | balance below `amount` | "You have 3 test USDC, less than 5..." |
 | under 0.001 SOL for the fee | "You need a little devnet SOL for the network fee..." |
 
@@ -69,7 +74,7 @@ On success it returns:
 {
   "type": "transaction",
   "transaction": "<base64, unsigned>",
-  "message": "Save 5 USDC in Addis Savers (Circle #7). Only you can withdraw it, anytime.",
+  "message": "Save 5 USDC in Addis Savers (Circle #7). Only you can withdraw it.",
   "links": { "next": { "type": "inline", "action": { "type": "completed", "title": "You're saving in ...", "...": "..." } } }
 }
 ```
@@ -106,15 +111,59 @@ X-Blockchain-Ids: solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1
 ```json
 {
   "rules": [
+    { "pathPattern": "/grants/*", "apiPath": "/api/actions/apply?draw=*" },
     { "pathPattern": "/c/*", "apiPath": "/api/actions/join?pool=*" },
     { "pathPattern": "/api/actions/**", "apiPath": "/api/actions/**" }
   ]
 }
 ```
 
-So `https://<site>/c/7` is a blink for circle 7, and the API URLs are blinks themselves. The `apiPath`s are relative
+So `https://<site>/c/7` is a blink for circle 7, `https://<site>/grants/<address>` one for that grant draw, and the API
+URLs are blinks themselves. The `apiPath`s are relative
 on purpose: Dialect's client fills `*` into a relative `apiPath` and keeps its `?pool=`, but drops the query of an
 absolute one. A unit test replays Dialect's matching rules against these rules.
+
+## The apply Blink (Fair Grants)
+
+### `GET /api/actions/apply?draw=<FairDraw address>`
+
+The card: **Apply: <grant name>**, with the offer ("3 grants of $2"), the number of applicants, the time left, the
+organizer's criteria, and how the pick works (no entry fee, only a tiny devnet network fee; LuckySave's server co-signs
+each application after its rate limit; the list is locked before any random number exists). One button, **Apply**. Once
+applications close the button is `disabled`, with an `error.message` that links the grant's page. It answers 400 for a
+broken link, a draw of another mint, or a draw whose relayer is not LuckySave's key (the server could not co-sign its
+applications), and 404 for an unknown draw.
+
+### `POST /api/actions/apply?draw=<FairDraw address>`
+
+Body: `{ "account": "<base58 wallet address>" }`. The program refuses any `enter_fair_draw` the draw's relayer has not
+co-signed (Anchor's `AccountNotSigner`, 3010), so the relayer applies its rate limits first, and nobody can fill a draw
+with throwaway wallets that sign their own entries. The answer is a transaction the server **built itself and partially signed with
+the relayer key**:
+
+- exactly one instruction, the program's `enter_fair_draw(entrant = account)`, with the accounts `account` (signer: the
+  applicant, `via = 0`), `relayer` (signer, read-only: the co-signer) and the draw;
+- `account` is the fee payer, and the recent blockhash is the server's own;
+- the relayer's signature is on it and the wallet's is missing (serialized with `requireAllSignatures: false`).
+
+The server never signs a transaction a client sent, so a wallet can only ever apply for itself, and the relayer, which
+is read-only and not the fee payer, spends nothing. Per the Actions spec, a client must not change the fee payer or the
+blockhash of a partially signed transaction (that would void the relayer's signature): the wallet only adds its
+signature and sends it.
+
+It answers with an `ActionError` (`{ "message": ... }`) instead when: the site is in demo mode, `account` is missing,
+not a key or off-curve, `account` is the relayer itself, the site has no relayer key (503), the draw uses another mint
+or another relayer, the program would refuse the entry (applications closed, list full, already applied (409), removed
+by the organizer), the wallet was removed after the first 50 removals (seen in the draw's `EntrantRemoved` events, 403),
+the wallet has under 0.001 SOL for its own fee, or the co-signing budget is used up (429). Limits, per server instance:
+20 POSTs a minute per IP, and co-signatures: 5 per wallet and 40 per draw every 10 minutes, 30 per IP and 600 in total
+an hour.
+
+The grant page's **Apply with Phantom** uses this same POST. It checks the returned transaction first
+(`entryTxProblem` in `app/lib/fair.ts`: one `enter_fair_draw` for this wallet on this draw, the wallet as fee payer, and
+a valid relayer co-signature), has Phantom add its signature (`signTransaction`), and sends it to devnet itself. To try
+it without a wallet in the browser, use the script below with `apply?draw=<address>` instead of `join?pool=...`:
+`tx.partialSign(wallet)` keeps the relayer's signature.
 
 ## Demo on devnet
 
@@ -143,29 +192,17 @@ curl -s -X POST -H 'content-type: application/json' \
 
 ### 2. Run it on the circle page
 
-Every circle page (`/c/<id>`) has a **Preview the blink** card (`BlinkPreview`). It is a minimal Actions client: it
-`GET`s `/api/actions/join?pool=<id>`, renders the title, description and buttons, and on a click `POST`s the connected
-Phantom wallet's address and has Phantom sign and send the returned `deposit` transaction, then shows the inline
-"completed" card. This proves the Action end to end without any third-party viewer (the 0:54 shot in the video).
-Phantom must be on devnet.
+Every circle page (`/c/<id>`) previews its blink in the app (`BlinkPreview`). It is a minimal Actions client: it
+`GET`s `/api/actions/join?pool=<id>` from our own server, renders the card exactly as a blink client would (title,
+description, image and buttons), and shows the raw Action JSON for anyone who wants to check it. On a click it `POST`s
+the connected Phantom wallet's address, has Phantom sign and send the returned `deposit` transaction, then shows the
+inline "completed" card. This proves the Action end to end with no third-party viewer. Phantom must be on devnet.
 
-### 3. Open the blink in dial.to
+### 3. Join from a phone with the QR code
 
-`ShareBlink` has a secondary **Open in dial.to** link, labelled as a third-party viewer that may be offline. The link
-format is
-
-```
-https://dial.to/?action=solana-action:<url-encoded https://<site>/api/actions/join?pool=<id>>&cluster=devnet
-```
-
-Connect the devnet wallet and press **Save 1 USDC**. The wallet shows the `deposit` transaction; approve it, and the card
-switches to "You're saving in ...". The saver now shows up in the circle on `/app`, and on Solana Explorer (devnet).
-The site must be reachable on the public internet (deployed, or behind an https tunnel); dial.to cannot reach localhost.
-
-> **dial.to may not be available.** On 28 Nov 2026, `www.dialect.to` answered `DEPLOYMENT_PAUSED` (Vercel), and
-> `dial.to` answered a Cloudflare 403 from our network in Addis Ababa, so we could not test it from here. Solana
-> Compass reported that on 10 Nov 2026 Dialect's website and dial.to were paused and its docs did not load (Dialect
-> is now part of Solana Labs). Try it from a normal browser before demoing. If it is down, use step 2 or 4.
+The circle page also shows a **QR code** of its join link, `https://<site>/c/<id>`. Scanning it on a phone opens the
+circle page, where the visitor signs in with Google or connects a wallet and saves. Nothing else is needed: no blink
+client, no extension.
 
 ### 4. No wallet in the browser? Run the Action from a script
 
@@ -201,41 +238,38 @@ EOF
 
 - the circle link `https://<site>/c/<id>` with **Copy link**, the main button;
 - **Share on X** (`x.com/intent/tweet`) and **WhatsApp** (`wa.me/?text=`), with a text that names the circle
-  ("Join Study Group Savers on LuckySave"), or its number when it has no name;
-- a small **Open in dial.to** link (devnet), labelled as a third-party blink viewer that may be offline.
+  ("Join Study Group Savers on LuckySave"), or its number when it has no name.
+
+The circle page adds the in-app blink preview and the join QR code (above).
 
 Props: `poolId`, optional `name` (the cleaned circle name), optional `shareUrl` (to share a different link), optional
 `origin` (defaults to the page's origin), and `className`.
 
-`actions.json` makes `/c/<id>` a blink for blink clients; everyone else (WhatsApp, X without a blink client) opens the
+`actions.json` makes `/c/<id>` a blink for blink clients; everyone else (WhatsApp, X, a scanned QR code) opens the
 circle page at `app/app/c/[poolId]/page.tsx`, which has its own link preview (Open Graph) and the blink preview card.
 
-## Blinks on X: how unfurling works, and registration
+## Blinks on X: how unfurling works, and what we claim
 
-1. Someone posts `https://<site>/c/7` (or a dial.to link) on X. X itself shows its normal link card, built from the
-   page's Open Graph tags.
-2. A **blink client** running in the reader's browser sees the link. This is a wallet or extension that renders blinks
-   on X, historically Dialect's Blinks extension and wallets such as Phantom and Backpack. It fetches
-   `https://<site>/actions.json`, maps the path to `/api/actions/join?pool=7`, calls `GET`, and draws the card in
-   place of the link. Button clicks call `POST`, and the reader's own wallet signs.
+1. Someone posts `https://<site>/c/7` on X. X itself shows its normal link card, built from the page's Open Graph tags.
+2. A **blink client** running in the reader's browser (historically Dialect's Blinks extension, and wallets such as
+   Phantom and Backpack) may replace that card: it fetches `https://<site>/actions.json`, maps the path to
+   `/api/actions/join?pool=7`, calls `GET`, and draws the Action's card. Button clicks call `POST`, and the reader's
+   own wallet signs.
 3. **Registration gates step 2.** Blink clients only unfurl Actions whose host is trusted in Dialect's Actions
-   Registry. Unregistered links stay plain links on X, but they still work on dial.to, where the card shows the
-   registry status. To register, apply through Dialect's registration process
-   (docs.dialect.to/blinks/blinks-provider/blink-registry; in 2024 the form was at dial.to/register) with the
-   production domain and an Action URL. Dialect reviews each application, so register the stable production domain,
-   not a preview URL.
+   Registry, which reviews each production domain.
 
-**Status for this hackathon (checked 28 Nov 2026):** the registry and dial.to appear to be offline (see above), and
-Phantom's developer docs say Phantom has discontinued Blinks support. **Do not promise unfurling on X for the
-demo.** The share link still works as a normal link, and the Action itself is client-independent: dial.to (if up), any
-spec-compliant client, or the script above can run it. Devnet blinks also need a client that accepts devnet; the
-`X-Blockchain-Ids` header declares it, and Dialect's client accepts devnet by default.
+**What we claim (checked 28 Nov 2026):** nothing about X. Phantom's developer docs say Phantom has discontinued Blinks
+support, and we could not reach Dialect's registry, so **we do not claim that X shows the card in its feed**. On X the
+link is a normal link to the circle page. The Action itself follows the spec and is client-independent: the in-app
+preview runs it, and so can any spec-compliant client or the script above. Devnet blinks also need a client that
+accepts devnet; the `X-Blockchain-Ids` header declares it.
 
 ## How it was verified
 
 - `npm test`: `lib/actions/join.test.ts` and `lib/actions/urls.test.ts`, with a fake `Connection` and Pool accounts
   encoded from the IDL. They cover the GET shape, every POST validation, headers, link helpers and the `actions.json`
-  mapping.
+  mapping. `lib/actions/apply.test.ts` does the same for the apply Action with FairDraw accounts: one `enter_fair_draw`,
+  the applicant as fee payer, the relayer's valid partial signature, and every refusal.
 - An isolated `next dev` (Turbopack) served `GET`, `POST`, `OPTIONS`, `/actions.json` and the icon in demo mode, and
   answered live-mode requests against devnet RPC.
 - A one-off LiteSVM run (not committed) loaded `target/deploy/luckysave.so` and initialized a named circle. It took the

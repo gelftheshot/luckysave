@@ -1,0 +1,39 @@
+{
+  "fair_draw": "FaAYXp2pfezN527WGJAq8YAZJxkwjQJaoXz9frkEh6xy",
+  "organizer": "3wpYnGqceZ8DzN3guiTd9rrYkWTwTHCChBSuo6cvkXTG",
+  "draw_id": "1",
+  "amount_per_winner": "50000000",
+  "winners_wanted": 3,
+  "target_slot": "1008",
+  "hash_slot_a": "1008",
+  "slot_hash_a": "b0b95828a325b39110e0d73102c2073c262b195d5b529549047462c1d264aa35",
+  "hash_slot_b": "1016",
+  "slot_hash_b": "b9172cd26570919fbdc8156e8216f69555d549e7a78f081458d8bc1f23aa3fc7",
+  "entrants": [
+    { "wallet": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9", "via": 0 },
+    { "wallet": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu", "via": 1 },
+    { "wallet": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse", "via": 0 },
+    { "wallet": "EdmxWPmx2WH6WgFfTdu9xfkYf3k1g5wD1zccTVySEEh1", "via": 1 },
+    { "wallet": "8SFqwqnq4whPhs8icwHA2hQg3hUoN1qrCLK1SBx3WKwe", "via": 0 },
+    { "wallet": "AKkzLhjhyFtM9j7WAhbaqYpFe49cXeJBg2kzLRC2PnNa", "via": 1 },
+    { "wallet": "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB", "via": 0 },
+    { "wallet": "2KW2XRd9kwqet15Aha2oK3tYvd3nWbTFH1MBiRAv1BE1", "via": 1 },
+    { "wallet": "J2xccRtuG43drESLYznHhLhQkLTdfepcKYbiQ9BsJVaf", "via": 0 },
+    { "wallet": "5Z6Ay5NEcbg3xhopc522sBCRXQujkTiuDRnHGfQdcnSf", "via": 1 },
+    { "wallet": "7v54NWdBtkjuAFJrLGsS2SXnuk8nKam81mZJeeYxVFi9", "via": 0 },
+    { "wallet": "mBKqcnGotbsSb5vNrdyhzZ5EhqZdids9QYiTRckvi7v", "via": 1 }
+  ],
+  "list_hash": "adb635cb8cc071d35fb331b7ed9f5a97cafe4c7d1d8160f06e11b7bd4630580f",
+  "random": "8480e133f6cdfd9cbd8c1af1780d9a722ac76ef471653381dfc446c7a0c73547",
+  "picks": [
+    { "i": 0, "r": "5492198732393339346", "j": 6, "winner": 6 },
+    { "i": 1, "r": "5833206716427095708", "j": 11, "winner": 11 },
+    { "i": 2, "r": "15149985019557195425", "j": 7, "winner": 7 }
+  ],
+  "winners": [6, 11, 7],
+  "winner_wallets": [
+    "GmaDrppBC7P5ARKV8g3djiwP89vz1jLK23V2GBjuAEGB",
+    "mBKqcnGotbsSb5vNrdyhzZ5EhqZdids9QYiTRckvi7v",
+    "2KW2XRd9kwqet15Aha2oK3tYvd3nWbTFH1MBiRAv1BE1"
+  ]
+}

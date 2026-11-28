@@ -7,7 +7,8 @@ import { VIA_WALLET } from "@/lib/constants";
 import { formatDateTime, formatUsd } from "@/lib/format";
 import { useActivity, usePool, useSaverActivity } from "@/lib/hooks";
 import type { ActivityItem } from "@/lib/program";
-import { Card, cx, Skeleton, TxLink } from "./ui";
+import { ConfirmedTx } from "./ConfirmedTx";
+import { Card, cx, Skeleton } from "./ui";
 
 function describe(item: ActivityItem, me: string): { title: string; amount?: string; tone: "in" | "out" | "win" | "gift" | "neutral" } {
   switch (item.kind) {
@@ -74,12 +75,6 @@ export function MyHistory({ address }: { address: string }) {
                   <p className={cx("font-medium", d.tone === "win" && "text-gold")}>{d.title}</p>
                   <p className="text-xs text-muted">
                     {item.blockTime ? formatDateTime(item.blockTime) : "Just now"}
-                    {!isMockMode && (
-                      <>
-                        {" · "}
-                        <TxLink signature={item.signature}>details</TxLink>
-                      </>
-                    )}
                     {d.tone === "win" && item.round !== undefined && (
                       <>
                         {" · "}
@@ -89,6 +84,7 @@ export function MyHistory({ address }: { address: string }) {
                       </>
                     )}
                   </p>
+                  {!isMockMode && <ConfirmedTx signature={item.signature} className="mt-1" />}
                 </div>
                 {d.amount && (
                   <span

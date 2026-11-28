@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { blinkApiUrl, dialToUrl, shareOnWhatsAppUrl, shareOnXUrl } from "@/lib/actions/urls";
+import { shareOnWhatsAppUrl, shareOnXUrl } from "@/lib/actions/urls";
 import { circlePath } from "@/lib/circles";
 import { isMockMode } from "@/lib/config";
 import { formatDateTime, formatUsd, shortAddress } from "@/lib/format";
@@ -32,15 +32,16 @@ type Props = {
  * A shareable proof card for one win: "Won $X in <circle> · verified on
  * Solana", with buttons to copy the link, post it on X or send it on WhatsApp.
  * The link opens the draw's page, where anyone can re-run the draw in their
- * browser (the featured circle's draw pages also unfurl with a picture of the
- * win). It also links to the circle, to join it, and to its blink.
+ * browser; draw pages unfurl with a picture of the win. It also links to the
+ * circle, to join it, and to the circle's Blink card, drawn on the circle page
+ * from our own Action API (no third-party viewer).
  */
 export function WinnerCard({ win, mine = false, variant = "compact", className }: Props) {
   const origin = useOrigin();
   const now = useNowSecs();
   const link = origin ? winUrl(origin, win) : "";
   const text = winShareText(win);
-  const blink = origin ? dialToUrl(blinkApiUrl(origin, win.poolId)) : "";
+  const blink = `${circlePath(win.poolId)}#blink`;
   const when = now ? timeAgo(win.drawnAt, now) : formatDateTime(win.drawnAt);
   const savers = `${win.savers} saver${win.savers === 1 ? "" : "s"}`;
 
@@ -76,17 +77,11 @@ export function WinnerCard({ win, mine = false, variant = "compact", className }
           Invite people to save with you:{" "}
           <Link href={circlePath(win.poolId)} className="font-semibold text-brand hover:underline">
             join {win.circle}
+          </Link>{" "}
+          or{" "}
+          <Link href={blink} className="font-semibold text-ink underline-offset-2 hover:underline">
+            see its Blink card
           </Link>
-          {blink && (
-            <>
-              {" "}
-              or{" "}
-              <a href={blink} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline-offset-2 hover:underline">
-                open its Blink
-              </a>{" "}
-              (dial.to, a third-party Blink viewer)
-            </>
-          )}
           .
         </p>
         <p className="mt-2 text-xs leading-relaxed text-muted">
@@ -144,18 +139,14 @@ export function WinnerCard({ win, mine = false, variant = "compact", className }
           <Link href={circlePath(win.poolId)} className="min-w-0 truncate text-brand hover:underline">
             Join this circle →
           </Link>
-          {blink && (
-            <a
-              href={blink}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Opens the circle's Blink in dial.to, a third-party viewer"
-              className="inline-flex items-center gap-1 text-muted hover:text-ink"
-            >
-              <BoltIcon />
-              Blink
-            </a>
-          )}
+          <Link
+            href={blink}
+            title="See this circle's Blink card: its Solana Action, drawn on the circle page"
+            className="inline-flex items-center gap-1 text-muted hover:text-ink"
+          >
+            <BoltIcon />
+            Blink
+          </Link>
         </div>
       </div>
     </article>

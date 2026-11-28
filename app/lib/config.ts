@@ -46,3 +46,12 @@ export const isMockMode = programId === null || poolId === null;
 
 /** Google sign-in through Pollar is available only with a publishable key. */
 export const pollarEnabled = config.pollarKey.length > 0;
+
+/**
+ * Whether `mint` is LuckySave's test-dollar mint (NEXT_PUBLIC_USDC_MINT).
+ * Anyone can create a circle or a grant draw with a token they mint
+ * themselves; the app shows amounts as dollars only for this one.
+ */
+export function isAppMint(mint: string | null | undefined): boolean {
+  return mint === config.usdcMint;
+}

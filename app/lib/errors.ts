@@ -37,7 +37,90 @@ export const PROGRAM_ERRORS: { name: string; message: string }[] = [
     name: "DepositBoxEmpty",
     message: "Your payment hasn't arrived in your deposit box yet. Try again in a few seconds.",
   },
+  // ---------- Fair Grants (6020 to 6041) ----------
+  { name: "FairNotOpen", message: "Applications are closed: the applicant list is already locked." },
+  {
+    name: "FairClosedForEntries",
+    message: "This grant draw's deadline has passed, so applications and removals are closed.",
+  },
+  { name: "FairFull", message: "This grant draw is full: it already has 200 applicants." },
+  { name: "AlreadyEntered", message: "You've already applied. You're on the applicant list." },
+  { name: "NotEntrant", message: "That account isn't on the applicant list." },
+  { name: "FairNotCommitted", message: "The applicant list has to be locked before the recipients can be picked." },
+  { name: "FairNotRevealed", message: "The recipients haven't been picked yet." },
+  // Kept for its code only: the lock now offers just the grants the vault can pay, so this never happens in practice.
+  { name: "Underfunded", message: "The grant vault doesn't hold enough to pay every recipient." },
+  { name: "AlreadyPaid", message: "This recipient has already been paid." },
+  { name: "NothingToPay", message: "This draw hands out places, not money, so there is nothing to fund or pay." },
+  { name: "InvalidWinnersWanted", message: "Choose between 1 and 20 grants." },
+  {
+    name: "InvalidCriteria",
+    message: "Keep the criteria to 200 characters. Emoji and accented letters count as 2 to 4.",
+  },
+  {
+    name: "InvalidFairName",
+    message: "Grant names need 1 to 32 characters. Emoji and accented letters count as 2 to 4.",
+  },
+  { name: "InvalidDeadline", message: "The deadline must be in the future and at most a year away." },
+  {
+    name: "DeadlineNotReached",
+    message: "Applications are still open. The list can be locked once the deadline passes.",
+  },
+  {
+    name: "NoEntrants",
+    message: "Nobody applied, so there's no list to lock. The organizer can close the draw to get the funds back.",
+  },
+  {
+    name: "RevealExpired",
+    message: "The window for picking the recipients passed. The draw needs to be re-armed, which anyone can do.",
+  },
+  {
+    name: "FairRearmNotAllowed",
+    message: "The recipients can still be picked from the current blocks, so the draw can't be re-armed. Pick them instead.",
+  },
+  { name: "NotAWinner", message: "That account isn't one of the recipients." },
+  {
+    name: "CloseNotAllowed",
+    message:
+      "This draw can't be closed yet: every recipient has to be paid first, or 30 days must pass after the pick. A draw with nobody on the list can close once the deadline passes.",
+  },
+  {
+    name: "RemovedByOrganizer",
+    message: "The organizer removed this account from this grant draw, so it can't apply again.",
+  },
+  // Reserved: the program no longer returns it (removals before the deadline are never refused).
+  { name: "TooManyRemovals", message: "Too many applicants have been removed from this grant draw." },
 ];
+
+/**
+ * Anchor's own error codes the app can meet (anchor-lang ErrorCode), with the
+ * wording for them. 3010: an entry without the draw's relayer co-signing it.
+ * 2015: a token account whose owner is not the one the program expects (for
+ * example a grant recipient who gave their token account away).
+ */
+const ANCHOR_ERRORS: Record<number, { name: string; message: string }> = {
+  3010: {
+    name: "AccountNotSigner",
+    message: "The server must co-sign every application, and this one was sent without it. Apply from the grant's page, which gets that signature for you.",
+  },
+  2015: {
+    name: "ConstraintTokenOwner",
+    message: "That token account belongs to someone else, so the program refused it.",
+  },
+};
+const ANCHOR_BY_NAME = new Map(Object.values(ANCHOR_ERRORS).map((e) => [e.name, e]));
+
+/** Anchor's own error (3010 AccountNotSigner, 2015 ConstraintTokenOwner) behind `err`, if any. */
+export function anchorErrorName(err: unknown): string | null {
+  const text = errorText(err);
+  const named = /Error Code: (\w+)/.exec(text)?.[1];
+  if (named && ANCHOR_BY_NAME.has(named)) return named;
+  const hex = /custom program error: (0x[0-9a-f]+)/i.exec(text)?.[1];
+  if (hex) return ANCHOR_ERRORS[parseInt(hex, 16)]?.name ?? null;
+  const dec = /"Custom":\s*(\d+)/.exec(text)?.[1];
+  if (dec) return ANCHOR_ERRORS[Number(dec)]?.name ?? null;
+  return null;
+}
 
 const BY_NAME = new Map(PROGRAM_ERRORS.map((e, i) => [e.name, { ...e, code: 6000 + i }]));
 const BY_CODE = new Map(PROGRAM_ERRORS.map((e, i) => [6000 + i, { ...e, code: 6000 + i }]));
@@ -147,9 +230,12 @@ export const PHANTOM_DEVNET_HINT = "Settings → Developer Settings → Testnet 
 export function humanizeError(err: unknown): string {
   const name = programErrorName(err);
   if (name) return BY_NAME.get(name)!.message;
+  const anchor = anchorErrorName(err);
+  if (anchor) return ANCHOR_BY_NAME.get(anchor)!.message;
   const text = errorText(err);
   if (/user rejected|rejected the request|declined|cancel/i.test(text)) return "You cancelled the request.";
-  if (/already in use/i.test(text)) return "That circle number was just taken. Please try again.";
+  // A new circle or grant draw whose random id was just taken (its address already exists).
+  if (/already in use/i.test(text)) return "That number was just taken. Please try again.";
   if (/insufficient funds|insufficient lamports|no record of a prior credit/i.test(text))
     return "Your account needs a little devnet SOL for network fees. Tap “Get test dollars”, or get devnet SOL at faucet.solana.com.";
   if (/TokenAccountNotFound|could not find account|AccountNotInitialized|3012/i.test(text))
@@ -170,7 +256,7 @@ export function humanizeError(err: unknown): string {
  * and cancellations do not.
  */
 export function walletErrorMessage(err: unknown): string {
-  if (programErrorName(err)) return humanizeError(err);
+  if (programErrorName(err) || anchorErrorName(err)) return humanizeError(err);
   const text = errorText(err);
   if (/user rejected|rejected the request|declined|cancel/i.test(text)) return humanizeError(err);
   if (/blockhash not found|block height exceeded/i.test(text)) {

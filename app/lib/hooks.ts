@@ -5,7 +5,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { useCircle } from "./circle-context";
-import { config, isMockMode } from "./config";
+import { config, isAppMint, isMockMode } from "./config";
 import {
   DEMO_RELAYER,
   demoActivity,
@@ -152,12 +152,17 @@ export function usePool(address?: string) {
   );
 }
 
-/** Every prize circle on the program (getProgramAccounts). */
+/**
+ * Every prize circle on the program that saves LuckySave's test dollars
+ * (getProgramAccounts), for /circles and the winners wall. Anyone can create a
+ * circle with a token they mint themselves, and those lists show amounts as
+ * dollars, so such a circle is left out (its own page still opens).
+ */
 export function useCircles() {
   const { connection } = useConnection();
   return useSWR<PoolView[]>(
     isMockMode ? "demo:circles" : ["circles", connection.rpcEndpoint],
-    () => (isMockMode ? demoCircles() : fetchCircles(connection)),
+    async () => (isMockMode ? demoCircles() : (await fetchCircles(connection)).filter((c) => isAppMint(c.mint))),
     { refreshInterval: 30_000, keepPreviousData: true },
   );
 }

@@ -11,7 +11,12 @@
  * it with `fund_prize` from the faucet wallet (in the same transaction as, and
  * before, `start_draw` when the draw is due), and right after each draw it
  * funds the next one. So a due draw always has a prize, as long as the faucet
- * wallet holds more than the ten grants it keeps for testers.
+ * wallet holds more than the ten grants it keeps for testers. Each gift
+ * carries the SPL Memo "LuckySave sponsor: LuckySave devnet sponsor" in the
+ * same transaction, so the pages name the sponsor like any other.
+ *
+ * Draws also run on their own: a scheduled GitHub Actions job
+ * (.github/workflows/crank.yml) GETs this route every 15 minutes.
  *
  * Anyone can create a circle, so for circles other than the featured one the
  * server pays for a bounded number of draws (`draw` creates the DrawRecord,
@@ -66,7 +71,7 @@ async function sponsorNextPrize(
     const sponsor = after ? await prepareSponsorPrize(connection, program, after, relayer) : null;
     if (!sponsor) return undefined;
     try {
-      await sendAndConfirm(connection, [sponsor.ix], sponsor.signers);
+      await sendAndConfirm(connection, sponsor.ixs, sponsor.signers);
       return sponsor.amount.toString();
     } catch (err) {
       sponsor.release();
@@ -110,7 +115,8 @@ async function crank(req: Request): Promise<Response> {
     const sponsor = circle.featured ? await prepareSponsorPrize(connection, program, state, relayer) : null;
     if (sponsor) {
       const due = now >= state.nextDrawAt;
-      const ixs = [sponsor.ix];
+      // fund_prize and its name memo, then start_draw: the prize is in the pot before the draw freezes it.
+      const ixs = [...sponsor.ixs];
       if (due) ixs.push(await buildStartDrawIx(program, { caller: relayer.publicKey, pool: state }));
       let signature: string;
       try {
