@@ -139,13 +139,13 @@ describe("POST /api/faucet", () => {
     expect(withSol.filter((ix) => ix.programId.equals(SystemProgram.programId))).toHaveLength(1);
   });
 
-  it("sends $5 by default and caps grants per hour across all addresses", async () => {
+  it("sends $2 by default and caps grants per hour across all addresses", async () => {
     const { sendAndConfirm } = setup({ faucetLamports: 3 * LAMPORTS_PER_SOL, separateFaucet: true });
     const { POST } = await import("@/app/api/faucet/route");
     for (let i = 0; i < 40; i++) {
       const res = await POST(ask(key().toBase58(), {}, `198.51.100.${i}`));
       expect(res.status).toBe(200);
-      if (i === 0) expect(await res.json()).toMatchObject({ amount: usd(5).toString() });
+      if (i === 0) expect(await res.json()).toMatchObject({ amount: usd(2).toString() });
     }
     const capped = await POST(ask(key().toBase58(), {}, "198.51.100.250"));
     expect(capped.status).toBe(429);
