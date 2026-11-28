@@ -14,15 +14,24 @@ import {
   PublicKey,
   SystemProgram,
   SYSVAR_SLOT_HASHES_PUBKEY,
+  type GetProgramAccountsFilter,
   type Transaction,
   type TransactionInstruction,
   type VersionedTransaction,
 } from "@solana/web3.js";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import bs58 from "bs58";
 import idlJson from "./idl/luckysave.json";
 import { config } from "./config";
-import { REARM_AFTER_SLOTS } from "./constants";
-import { findDrawRecordPda, findPoolPda, findReceiptPda } from "./pda";
+import { LEADER_GAP_SLOTS } from "./constants";
+import {
+  findDepositBoxAta,
+  findDepositBoxPda,
+  findDrawRecordPda,
+  findPoolPda,
+  findReceiptPda,
+  findVaultAta,
+} from "./pda";
 
 export const PROGRAM_ID = new PublicKey(config.programId);
 export const POOL_ID = config.poolId;
@@ -67,7 +76,19 @@ export function getProgram(connection: Connection, wallet: AnchorWallet = readOn
 
 export type PoolStatus = "open" | "drawing";
 
-export type SaverView = { owner: string; balance: bigint; totalWon: bigint };
+export type SaverView = {
+  owner: string;
+  /** What the saver can withdraw: deposits plus prizes won. */
+  balance: bigint;
+  totalWon: bigint;
+  /** The part of `balance` added since the last completed draw; it does not count in the next draw. */
+  fresh: bigint;
+  /**
+   * Created by `sweep_deposit` or `credit_deposit` (a Google-login saver, who
+   * cannot sign): the relayer may withdraw for it, only to the owner's account.
+   */
+  managed: boolean;
+};
 
 export type PoolView = {
   address: string;
@@ -82,10 +103,18 @@ export type PoolView = {
   nextDrawAt: number;
   status: PoolStatus;
   targetSlot: bigint;
+  /** Sum of the savers' draw weights, frozen by `start_draw`. */
   snapshotTotal: bigint;
   round: number;
   lastWinner: string;
   lastPrize: bigint;
+  /** The wallet that created the circle. */
+  creator: string;
+  /**
+   * The circle's name exactly as stored on chain: chosen by its creator, not
+   * unique and not verified. Show it as plain text through `circleTitle()`.
+   */
+  name: string;
   savers: SaverView[];
 };
 
@@ -94,8 +123,13 @@ export type DrawRecordView = {
   pool: string;
   round: number;
   targetSlot: bigint;
-  hashSlot: bigint;
-  slotHash: Uint8Array;
+  /** Block A: the first block at or after `targetSlot`, and its hash. */
+  hashSlotA: bigint;
+  slotHashA: Uint8Array;
+  /** Block B: the first block at or after `targetSlot + LEADER_GAP_SLOTS`, and its hash. */
+  hashSlotB: bigint;
+  slotHashB: Uint8Array;
+  /** sha256(slotHashA || slotHashB || pool || u32_le(round)). */
   random: Uint8Array;
   snapshotTotal: bigint;
   ticket: bigint;
@@ -123,14 +157,18 @@ type RawPool = {
   round: Numeric;
   lastWinner: PublicKey;
   lastPrize: Numeric;
-  savers: { owner: PublicKey; balance: Numeric; totalWon: Numeric }[];
+  creator?: PublicKey;
+  name?: string;
+  savers: { owner: PublicKey; balance: Numeric; totalWon: Numeric; fresh?: Numeric; managed?: boolean }[];
 };
 type RawDrawRecord = {
   pool: PublicKey;
   round: Numeric;
   targetSlot: Numeric;
-  hashSlot: Numeric;
-  slotHash: number[] | Uint8Array;
+  hashSlotA: Numeric;
+  slotHashA: number[] | Uint8Array;
+  hashSlotB: Numeric;
+  slotHashB: number[] | Uint8Array;
   random: number[] | Uint8Array;
   snapshotTotal: Numeric;
   ticket: Numeric;
@@ -168,7 +206,15 @@ export function toPoolView(address: PublicKey, raw: RawPool): PoolView {
     round: num(raw.round),
     lastWinner: raw.lastWinner.toBase58(),
     lastPrize: big(raw.lastPrize),
-    savers: raw.savers.map((s) => ({ owner: s.owner.toBase58(), balance: big(s.balance), totalWon: big(s.totalWon) })),
+    creator: (raw.creator ?? raw.authority).toBase58(),
+    name: typeof raw.name === "string" ? raw.name : "",
+    savers: raw.savers.map((s) => ({
+      owner: s.owner.toBase58(),
+      balance: big(s.balance),
+      totalWon: big(s.totalWon),
+      fresh: big(s.fresh ?? 0),
+      managed: s.managed === true,
+    })),
   };
 }
 
@@ -178,8 +224,10 @@ export function toDrawRecordView(address: PublicKey, raw: RawDrawRecord): DrawRe
     pool: raw.pool.toBase58(),
     round: num(raw.round),
     targetSlot: big(raw.targetSlot),
-    hashSlot: big(raw.hashSlot),
-    slotHash: Uint8Array.from(raw.slotHash),
+    hashSlotA: big(raw.hashSlotA),
+    slotHashA: Uint8Array.from(raw.slotHashA),
+    hashSlotB: big(raw.hashSlotB),
+    slotHashB: Uint8Array.from(raw.slotHashB),
     random: Uint8Array.from(raw.random),
     snapshotTotal: big(raw.snapshotTotal),
     ticket: big(raw.ticket),
@@ -203,44 +251,140 @@ export async function fetchPool(connection: Connection, address: PublicKey = POO
   return raw ? toPoolView(address, raw as unknown as RawPool) : null;
 }
 
+/** Byte offset of `Pool.creator`, counting the 8-byte discriminator (docs/SPEC.md "Prize circles"). */
+export const POOL_CREATOR_OFFSET = 238;
+
+/** The Pool account discriminator, from the synced IDL. */
+export const POOL_DISCRIMINATOR = Uint8Array.from(
+  (IDL.accounts ?? []).find((a) => a.name.toLowerCase() === "pool")?.discriminator ?? [],
+);
+
+/** getProgramAccounts filters for Pool accounts, optionally only those `creator` made. */
+export function circleFilters(creator?: PublicKey): GetProgramAccountsFilter[] {
+  const filters: GetProgramAccountsFilter[] = [{ memcmp: { offset: 0, bytes: bs58.encode(POOL_DISCRIMINATOR) } }];
+  if (creator) filters.push({ memcmp: { offset: POOL_CREATOR_OFFSET, bytes: creator.toBase58() } });
+  return filters;
+}
+
+/**
+ * Every prize circle (Pool account) of the program, in no particular order.
+ * Accounts that do not decode with this IDL (for example one written by an
+ * older program build) are skipped instead of failing the whole list.
+ */
+export async function fetchCircles(connection: Connection, opts: { creator?: PublicKey } = {}): Promise<PoolView[]> {
+  const accounts = await connection.getProgramAccounts(PROGRAM_ID, {
+    commitment: "confirmed",
+    filters: circleFilters(opts.creator),
+  });
+  const coder = getProgram(connection).coder.accounts;
+  return accounts.flatMap(({ pubkey, account }) => {
+    try {
+      return [toPoolView(pubkey, coder.decode("pool", account.data) as RawPool)];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export function drawRecordAddress(round: number, pool: PublicKey = POOL_ADDRESS): PublicKey {
   return findDrawRecordPda(PROGRAM_ID, pool, round);
 }
 
-export async function fetchDrawRecord(connection: Connection, round: number): Promise<DrawRecordView | null> {
-  const address = drawRecordAddress(round);
+export async function fetchDrawRecord(
+  connection: Connection,
+  round: number,
+  pool: PublicKey = POOL_ADDRESS,
+): Promise<DrawRecordView | null> {
+  const address = drawRecordAddress(round, pool);
   const raw = await accountClient(connection, "drawRecord").fetchNullable(address);
   return raw ? toDrawRecordView(address, raw as unknown as RawDrawRecord) : null;
 }
 
 /** Fetches the given rounds in one getMultipleAccounts call (missing rounds are skipped). */
-export async function fetchDrawRecords(connection: Connection, rounds: number[]): Promise<DrawRecordView[]> {
+export async function fetchDrawRecords(
+  connection: Connection,
+  rounds: number[],
+  pool: PublicKey = POOL_ADDRESS,
+): Promise<DrawRecordView[]> {
   if (rounds.length === 0) return [];
-  const addresses = rounds.map((r) => drawRecordAddress(r));
+  const addresses = rounds.map((r) => drawRecordAddress(r, pool));
   const raws = await accountClient(connection, "drawRecord").fetchMultiple(addresses);
   return raws.flatMap((raw, i) => (raw ? [toDrawRecordView(addresses[i], raw as unknown as RawDrawRecord)] : []));
 }
 
-export async function receiptExists(connection: Connection, paymentId: Uint8Array): Promise<boolean> {
-  const info = await connection.getAccountInfo(findReceiptPda(PROGRAM_ID, POOL_ADDRESS, paymentId), "confirmed");
+export async function receiptExists(
+  connection: Connection,
+  paymentId: Uint8Array,
+  pool: PublicKey = POOL_ADDRESS,
+): Promise<boolean> {
+  const info = await connection.getAccountInfo(findReceiptPda(PROGRAM_ID, pool, paymentId), "confirmed");
   return info !== null;
 }
 
 /** USDC (base units) held by `owner`'s associated token account; 0 when it does not exist. */
 export async function fetchTokenBalance(connection: Connection, owner: PublicKey, mint: PublicKey): Promise<bigint> {
-  const ata = getAssociatedTokenAddressSync(mint, owner, true);
+  return fetchTokenAccountAmount(connection, getAssociatedTokenAddressSync(mint, owner, true));
+}
+
+/** Base units in a token account; 0 when it does not exist (yet). */
+export async function fetchTokenAccountAmount(connection: Connection, tokenAccount: PublicKey): Promise<bigint> {
   try {
-    const res = await connection.getTokenAccountBalance(ata, "confirmed");
+    const res = await connection.getTokenAccountBalance(tokenAccount, "confirmed");
     return BigInt(res.value.amount);
   } catch {
     return BigInt(0);
   }
 }
 
+/** A saver's deposit box in a circle: its address (where Pollar pays) and its USDC account. */
+export function depositBoxFor(pool: Pick<PoolView, "address" | "mint">, owner: PublicKey) {
+  const address = findDepositBoxPda(PROGRAM_ID, new PublicKey(pool.address), owner);
+  return { address, tokenAccount: findDepositBoxAta(address, new PublicKey(pool.mint)) };
+}
+
+/** USDC waiting in `owner`'s deposit box, not swept into savings yet (0 when the box is empty or unused). */
+export async function fetchDepositBoxBalance(
+  connection: Connection,
+  pool: Pick<PoolView, "address" | "mint">,
+  owner: PublicKey,
+): Promise<bigint> {
+  return fetchTokenAccountAmount(connection, depositBoxFor(pool, owner).tokenAccount);
+}
+
 /** The transaction that created a DrawRecord (its oldest signature). */
-export async function findDrawSignature(connection: Connection, round: number): Promise<string | null> {
-  const sigs = await connection.getSignaturesForAddress(drawRecordAddress(round), { limit: 10 }, "confirmed");
+export async function findDrawSignature(
+  connection: Connection,
+  round: number,
+  pool: PublicKey = POOL_ADDRESS,
+): Promise<string | null> {
+  const sigs = await connection.getSignaturesForAddress(drawRecordAddress(round, pool), { limit: 10 }, "confirmed");
   return sigs.length ? sigs[sigs.length - 1].signature : null;
+}
+
+/** Who produced blocks A and B of a draw (base58 validator identities), or null when unknown. */
+export type BlockProducers = { a: string | null; b: string | null };
+
+/**
+ * The validator scheduled to lead `slot`. For a slot that has a block (the
+ * draw's blocks A and B do: they are in SlotHashes), that leader produced it.
+ * Best effort: RPC nodes keep the leader schedule of recent epochs only, so
+ * this is null for old draws or when the RPC refuses.
+ */
+export async function fetchSlotLeader(connection: Connection, slot: bigint): Promise<string | null> {
+  try {
+    const [leader] = await connection.getSlotLeaders(Number(slot), 1);
+    return leader ? leader.toBase58() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchBlockProducers(
+  connection: Connection,
+  draw: Pick<DrawRecordView, "hashSlotA" | "hashSlotB">,
+): Promise<BlockProducers> {
+  const [a, b] = await Promise.all([fetchSlotLeader(connection, draw.hashSlotA), fetchSlotLeader(connection, draw.hashSlotB)]);
+  return { a, b };
 }
 
 // ---------- events / activity ----------
@@ -288,9 +432,13 @@ function toActivity(name: string, data: EventData, signature: string, blockTime:
   }
 }
 
-/** Recent pool activity, decoded from the program's events in transaction logs. */
-export async function fetchActivity(connection: Connection, limit = 25): Promise<ActivityItem[]> {
-  const sigs = await connection.getSignaturesForAddress(POOL_ADDRESS, { limit }, "confirmed");
+/** Recent activity of one circle, decoded from the program's events in transaction logs. */
+export async function fetchActivity(
+  connection: Connection,
+  limit = 25,
+  pool: PublicKey = POOL_ADDRESS,
+): Promise<ActivityItem[]> {
+  const sigs = await connection.getSignaturesForAddress(pool, { limit }, "confirmed");
   const ok = sigs.filter((s) => !s.err);
   if (ok.length === 0) return [];
   const txs = await connection.getTransactions(
@@ -310,6 +458,58 @@ export async function fetchActivity(connection: Connection, limit = 25): Promise
       }
     } catch {
       // A log line we cannot decode (e.g. IDL mismatch) should not hide the rest.
+    }
+  });
+  return items;
+}
+
+/**
+ * One saver's recent deposits and withdrawals in a circle, found through their
+ * own token accounts (their wallet's and their deposit box's), so they stay
+ * visible however busy the circle is. Only transactions that touch this
+ * circle's pool account count.
+ */
+export async function fetchSaverActivity(
+  connection: Connection,
+  pool: Pick<PoolView, "address" | "mint">,
+  owner: PublicKey,
+  limit = 20,
+): Promise<ActivityItem[]> {
+  const mint = new PublicKey(pool.mint);
+  const accounts = [getAssociatedTokenAddressSync(mint, owner, true), depositBoxFor(pool, owner).tokenAccount];
+  const lists = await Promise.all(
+    accounts.map((a) => connection.getSignaturesForAddress(a, { limit }, "confirmed").catch(() => [])),
+  );
+  const seen = new Set<string>();
+  const sigs = [];
+  for (const s of lists.flat().sort((a, b) => b.slot - a.slot)) {
+    if (s.err || seen.has(s.signature)) continue;
+    seen.add(s.signature);
+    sigs.push(s);
+  }
+  if (sigs.length === 0) return [];
+  const picked = sigs.slice(0, limit);
+  const txs = await connection.getTransactions(
+    picked.map((s) => s.signature),
+    { maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+  );
+  const parser = new EventParser(PROGRAM_ID, getProgram(connection).coder);
+  const me = owner.toBase58();
+  const items: ActivityItem[] = [];
+  txs.forEach((tx, idx) => {
+    const logs = tx?.meta?.logMessages;
+    if (!tx || !logs) return;
+    const loaded = tx.meta?.loadedAddresses;
+    const keys = [...tx.transaction.message.staticAccountKeys, ...(loaded?.writable ?? []), ...(loaded?.readonly ?? [])];
+    if (!keys.some((k) => k.toBase58() === pool.address)) return;
+    let i = 0;
+    try {
+      for (const event of parser.parseLogs(logs)) {
+        const item = toActivity(event.name, event.data as EventData, picked[idx].signature, tx.blockTime ?? null, i++);
+        if (item && (item.kind === "deposit" || item.kind === "withdraw") && item.owner === me) items.push(item);
+      }
+    } catch {
+      // A log line we cannot decode should not hide the rest.
     }
   });
   return items;
@@ -357,6 +557,31 @@ export async function buildWithdrawIx(
     .instruction();
 }
 
+/**
+ * `sweep_deposit(owner)`: moves everything in `owner`'s deposit box into the
+ * circle's vault and credits it to `owner`. Permissionless: `payer` only pays
+ * the fee, and the box's address decides who is credited. The box's token
+ * account has no address in the IDL, so it is passed explicitly.
+ */
+export async function buildSweepDepositIx(
+  program: Program,
+  p: { payer: PublicKey; pool: Pick<PoolView, "address" | "mint" | "vault">; owner: PublicKey },
+) {
+  const box = depositBoxFor(p.pool, p.owner);
+  return program.methods
+    .sweepDeposit(p.owner)
+    .accountsPartial({
+      payer: p.payer,
+      pool: new PublicKey(p.pool.address),
+      mint: new PublicKey(p.pool.mint),
+      vault: new PublicKey(p.pool.vault),
+      depositBox: box.address,
+      depositTokenAccount: box.tokenAccount,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+}
+
 export async function buildCreditDepositIx(
   program: Program,
   p: { relayer: PublicKey; pool: PoolView; owner: PublicKey; amount: bigint; paymentId: Uint8Array },
@@ -374,7 +599,35 @@ export async function buildCreditDepositIx(
     .instruction();
 }
 
-export async function buildFundPrizeIx(program: Program, p: { funder: PublicKey; pool: PoolView; amount: bigint }) {
+/**
+ * Creates a prize circle (docs/SPEC.md `initialize_pool`): the pool PDA and its
+ * vault ATA. The signer pays the rent and becomes the circle's creator and
+ * authority. Args go in IDL order: pool_id, name, draw_interval_secs, relayer.
+ */
+export async function buildInitializePoolIx(
+  program: Program,
+  p: { authority: PublicKey; poolId: bigint; name: string; drawIntervalSecs: number; relayer: PublicKey; mint: PublicKey },
+) {
+  const pool = findPoolPda(PROGRAM_ID, p.poolId);
+  return program.methods
+    .initializePool(bn(p.poolId), p.name, new BN(p.drawIntervalSecs), p.relayer)
+    .accountsPartial({
+      authority: p.authority,
+      pool,
+      mint: p.mint,
+      vault: findVaultAta(pool, p.mint),
+      tokenProgram: TOKEN_PROGRAM_ID,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .instruction();
+}
+
+/** Anyone can add to a circle's prize pot. Only needs the pool's address, mint and vault (it may not exist yet). */
+export async function buildFundPrizeIx(
+  program: Program,
+  p: { funder: PublicKey; pool: Pick<PoolView, "address" | "mint" | "vault">; amount: bigint },
+) {
   const mint = new PublicKey(p.pool.mint);
   return program.methods
     .fundPrize(bn(p.amount))
@@ -423,20 +676,35 @@ export async function buildRearmDrawIx(program: Program, p: { caller: PublicKey;
 export type CrankStep = "start_draw" | "draw" | null;
 
 /**
- * What the permissionless crank should do next. Once the target slot has
- * passed it is always "draw"; callers fall back to rearm_draw when the program
- * answers DrawExpired (the slot left the SlotHashes window).
+ * The last slot before a draw can run: `draw` needs both block hashes, so the
+ * clock must be past target_slot + LEADER_GAP_SLOTS (17 slots, about 7 seconds,
+ * after `start_draw`).
+ */
+export function drawReadyAfterSlot(pool: Pick<PoolView, "targetSlot">): bigint {
+  return pool.targetSlot + BigInt(LEADER_GAP_SLOTS);
+}
+
+/**
+ * What the permissionless crank should do next. Once the slot is past
+ * target_slot + LEADER_GAP_SLOTS it is always "draw"; callers fall back to
+ * rearm_draw when the program answers DrawExpired (block A left the
+ * SlotHashes window).
  */
 export function nextCrankStep(pool: PoolView, nowSecs: number, slot: bigint): CrankStep {
   if (pool.status === "open") {
     const due = nowSecs >= pool.nextDrawAt && pool.prizePot > BigInt(0) && pool.totalPrincipal > BigInt(0);
     return due ? "start_draw" : null;
   }
-  return slot > pool.targetSlot ? "draw" : null;
+  return slot > drawReadyAfterSlot(pool) ? "draw" : null;
 }
 
+/**
+ * Whether rearm_draw is worth sending. The program allows it exactly when
+ * `draw` fails with DrawExpired, so callers send it only after that answer;
+ * this guard only rules out a pool that is not drawing or a draw not due yet.
+ */
 export function canRearm(pool: PoolView, slot: bigint): boolean {
-  return pool.status === "drawing" && slot > pool.targetSlot + BigInt(REARM_AFTER_SLOTS);
+  return pool.status === "drawing" && slot > drawReadyAfterSlot(pool);
 }
 
 export type { TransactionInstruction };

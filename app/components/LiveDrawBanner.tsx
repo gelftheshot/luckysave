@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useCircle } from "@/lib/circle-context";
 import { usePool } from "@/lib/hooks";
 
 export function LiveDrawBanner() {
   const { data: pool } = usePool();
+  const { paths } = useCircle();
   if (!pool || pool.status !== "drawing") return null;
   return (
     <Link
-      href="/live"
+      href={paths.live}
       className="flex animate-glow items-center justify-between gap-3 rounded-3xl bg-ink px-5 py-4 text-white"
     >
       <span>

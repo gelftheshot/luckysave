@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { formatDate, formatUsd, shortAddress } from "@/lib/format";
+import { useCircle } from "@/lib/circle-context";
+import { formatDate, formatUsd, formatUsdShort, shortAddress } from "@/lib/format";
 import { useDraw, useDraws, useDrawSignature, usePool } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { PoolUnavailable } from "./PoolStats";
+import { bytesToHex } from "@/lib/verifyDraw";
 import { VerifyPanel } from "./VerifyPanel";
 import { AddressLink, Card, Label, Skeleton, TxLink } from "./ui";
 
@@ -12,6 +14,7 @@ export function DrawsList() {
   const { data: pool, error: poolError } = usePool();
   const { data: draws, error } = useDraws(pool?.round);
   const { session } = useSession();
+  const { paths } = useCircle();
 
   if (pool === null || (poolError && !pool)) return <PoolUnavailable error={poolError} />;
 
@@ -30,14 +33,14 @@ export function DrawsList() {
         <ul className="divide-y divide-line">
           {draws.map((d) => (
             <li key={d.round}>
-              <Link href={`/draws/${d.round}`} className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-paper sm:px-6">
+              <Link href={paths.draw(d.round)} className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-paper sm:px-6">
                 <div className="min-w-0">
                   <p className="font-semibold">
                     Draw #{d.round}
                     {session?.address === d.winner && <span className="ml-2 rounded-full bg-gold-soft px-2 py-0.5 text-xs text-gold">You won</span>}
                   </p>
                   <p className="text-sm text-muted">
-                    {formatDate(d.drawnAt)} · won by {shortAddress(d.winner)} · {d.savers.length} savers
+                    {formatDate(d.drawnAt)} · won by {shortAddress(d.winner)} · {d.savers.length} saver{d.savers.length === 1 ? "" : "s"}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -56,6 +59,7 @@ export function DrawsList() {
 export function DrawDetail({ round }: { round: number }) {
   const { data: draw, error, isLoading } = useDraw(round);
   const { data: signature } = useDrawSignature(round);
+  const { paths } = useCircle();
 
   if (isLoading) {
     return (
@@ -70,7 +74,7 @@ export function DrawDetail({ round }: { round: number }) {
     return (
       <Card>
         <p className="font-semibold">Draw #{round} hasn&apos;t happened yet.</p>
-        <Link href="/draws" className="mt-2 inline-block font-semibold text-brand hover:underline">
+        <Link href={paths.draws} className="mt-2 inline-block font-semibold text-brand hover:underline">
           See all past draws
         </Link>
       </Card>
@@ -83,8 +87,12 @@ export function DrawDetail({ round }: { round: number }) {
         <Label>Draw #{draw.round} · {formatDate(draw.drawnAt)}</Label>
         <p className="num mt-1 text-5xl font-semibold text-gold">{formatUsd(draw.prize)}</p>
         <p className="mt-2 text-sm text-gold/90">
-          added to the savings of {shortAddress(draw.winner, 6)}, chosen from {draw.savers.length} savers holding{" "}
-          {formatUsd(draw.snapshotTotal, { cents: false })} in total.
+          added to the savings of {shortAddress(draw.winner, 6)}, chosen from {draw.savers.length} saver{draw.savers.length === 1 ? "" : "s"}. Money held since the
+          previous draw counted: {formatUsdShort(draw.snapshotTotal)} in total.
+        </p>
+        <p className="mt-2 text-sm text-gold/90">
+          The randomness came from two blocks made after the savings were frozen: block{" "}
+          <span className="num">{draw.hashSlotA.toString()}</span> and block <span className="num">{draw.hashSlotB.toString()}</span>.
         </p>
         <div className="mt-4 text-sm">
           <TxLink signature={signature}>View the draw transaction on Solana Explorer</TxLink>
@@ -107,8 +115,20 @@ export function DrawDetail({ round }: { round: number }) {
             </dd>
           </div>
           <div>
+            <dt className="text-xs text-muted">Target slot (set when the savings were frozen)</dt>
+            <dd className="num font-mono text-xs">{draw.targetSlot.toString()}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Block A: slot {draw.hashSlotA.toString()}, hash</dt>
+            <dd className="break-all font-mono text-xs">{bytesToHex(draw.slotHashA)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Block B: slot {draw.hashSlotB.toString()}, hash</dt>
+            <dd className="break-all font-mono text-xs">{bytesToHex(draw.slotHashB)}</dd>
+          </div>
+          <div>
             <dt className="text-xs text-muted">Random value stored on chain</dt>
-            <dd className="break-all font-mono text-xs">{Array.from(draw.random, (b) => b.toString(16).padStart(2, "0")).join("")}</dd>
+            <dd className="break-all font-mono text-xs">{bytesToHex(draw.random)}</dd>
           </div>
         </dl>
       </details>

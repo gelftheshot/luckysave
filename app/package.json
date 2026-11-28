@@ -16,6 +16,7 @@
     "@noble/hashes": "1.8.0",
     "@pollar/core": "0.12.0",
     "@pollar/react": "0.12.0",
+    "@solana/actions": "1.6.6",
     "@solana/spl-token": "0.4.14",
     "@solana/wallet-adapter-base": "0.9.27",
     "@solana/wallet-adapter-phantom": "0.9.28",

@@ -2,30 +2,46 @@
 
 import { useState } from "react";
 import { useSaverActions, type ActionResult } from "@/lib/actions";
-import { MIN_DEPOSIT } from "@/lib/constants";
+import { withdrawProblem } from "@/lib/circles";
+import { MAX_SAVERS, MIN_DEPOSIT } from "@/lib/constants";
 import { baseToDecimal, formatUsd, parseUsd } from "@/lib/format";
+import { useAppConfig } from "@/lib/hooks";
 import type { PoolView } from "@/lib/program";
+import { useSession } from "@/lib/session";
 import { Button, Card, cx, Notice, TxLink } from "./ui";
 
 type Tab = "deposit" | "withdraw";
 
 export function MoneyPanel({ pool, walletDollars, savings }: { pool: PoolView; walletDollars: bigint | undefined; savings: bigint }) {
   const { deposit, withdraw } = useSaverActions();
+  const { session } = useSession();
+  const { data: appConfig } = useAppConfig();
   const [tab, setTab] = useState<Tab>("deposit");
   const [input, setInput] = useState("");
   const [useMax, setUseMax] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);
+  /** The step a Google sign-in deposit is on (open box, pay, add to savings). */
+  const [status, setStatus] = useState<string | null>(null);
 
   const amount = parseUsd(input);
   const available = tab === "deposit" ? (walletDollars ?? BigInt(0)) : savings;
   const drawing = pool.status === "drawing";
+  const isSaver = pool.savers.some((s) => s.owner === session?.address);
+  const full = !isSaver && pool.savers.length >= MAX_SAVERS;
+  // Google-login deposits need the circle to use the app's relayer (docs/SPEC.md "Prize circles").
+  const googleBlocked =
+    session?.kind === "pollar" && appConfig !== undefined && (!appConfig.relayer || pool.relayer !== appConfig.relayer);
 
   let problem: string | null = null;
   if (input && amount === null) problem = "Enter an amount like 10 or 2.50";
-  else if (amount !== null && tab === "deposit" && amount < MIN_DEPOSIT) problem = "The minimum is $0.10";
+  else if (tab === "deposit" && full) problem = `This circle is full (${MAX_SAVERS} savers)`;
+  else if (amount !== null && tab === "deposit" && amount < MIN_DEPOSIT) problem = "The minimum is $1";
   else if (amount !== null && walletDollars !== undefined && amount > available)
     problem = tab === "deposit" ? "That's more than you have in your account" : "That's more than your savings";
+  else if (amount !== null && tab === "withdraw" && !useMax) problem = withdrawProblem(amount, savings);
+
+  const blocked = tab === "deposit" && googleBlocked;
 
   function switchTab(next: Tab) {
     setTab(next);
@@ -41,10 +57,12 @@ export function MoneyPanel({ pool, walletDollars, savings }: { pool: PoolView; w
   }
 
   async function submit() {
-    if (amount === null || problem) return;
+    if (amount === null || problem || blocked) return;
     setBusy(true);
     setResult(null);
-    const res = tab === "deposit" ? await deposit(amount, pool) : await withdraw(useMax ? "all" : amount, pool);
+    setStatus(null);
+    const res = tab === "deposit" ? await deposit(amount, pool, setStatus) : await withdraw(useMax ? "all" : amount, pool);
+    setStatus(null);
     setResult(res);
     setBusy(false);
     if (res.ok) {
@@ -93,7 +111,7 @@ export function MoneyPanel({ pool, walletDollars, savings }: { pool: PoolView; w
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {tab === "deposit" &&
-          [5, 10, 25].map((d) => (
+          [1, 2, 5].map((d) => (
             <button
               key={d}
               onClick={() => setAmount(BigInt(d) * BigInt(1_000_000))}
@@ -107,25 +125,47 @@ export function MoneyPanel({ pool, walletDollars, savings }: { pool: PoolView; w
           disabled={available === BigInt(0)}
           className="rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold hover:border-ink/30 disabled:opacity-50"
         >
-          Max
+          {tab === "withdraw" ? "All" : "Max"}
         </button>
       </div>
       <p className="mt-3 text-sm text-muted">
         {tab === "deposit"
-          ? `Available in your account: ${walletDollars === undefined ? "…" : formatUsd(walletDollars)}`
+          ? `Available in your account: ${walletDollars === undefined ? "…" : formatUsd(walletDollars)} · Minimum $1`
           : `Your savings: ${formatUsd(savings)}`}
       </p>
+      {tab === "withdraw" && savings > BigInt(0) && !problem && (
+        <p className="mt-1 text-sm text-muted">Take out everything, or leave at least $1 saved.</p>
+      )}
       {problem && <p className="mt-2 text-sm font-medium text-danger">{problem}</p>}
+      {blocked && (
+        <p className="mt-2 text-sm font-medium text-danger">
+          Google sign-in can&apos;t save in this circle: it uses its own server key. Connect Phantom to save here.
+        </p>
+      )}
 
-      <Button className="mt-5" block busy={busy} disabled={amount === null || !!problem || drawing} onClick={submit}>
+      <Button className="mt-5" block busy={busy} disabled={amount === null || !!problem || drawing || blocked} onClick={submit}>
         {drawing
           ? "Paused during the draw"
           : tab === "deposit"
             ? `Save ${amount ? formatUsd(amount) : ""}`.trim()
             : `Withdraw ${amount ? formatUsd(amount) : ""}`.trim()}
       </Button>
-      {tab === "withdraw" && (
-        <p className="mt-2 text-center text-xs text-muted">Withdrawals always go back to your own account.</p>
+      {busy && status && (
+        <p className="mt-3 text-center text-sm font-medium text-ink" role="status" aria-live="polite">
+          {status}
+        </p>
+      )}
+      <p className="mt-2 text-center text-xs text-muted">
+        {tab === "withdraw"
+          ? "Withdrawals always go back to your own account."
+          : pool.round === 0
+            ? "Before the first draw, new money counts right away."
+            : `New deposits count from draw #${pool.round + 2}, after the next draw.`}
+      </p>
+      {tab === "deposit" && session?.kind === "pollar" && !blocked && (
+        <p className="mt-1 text-center text-xs text-muted">
+          Your dollars go to your own deposit box first, and the circle can only add them to your savings.
+        </p>
       )}
 
       {result && (

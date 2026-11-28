@@ -18,7 +18,10 @@ use {
         LiteSVM,
     },
     luckysave::{
-        constants::{DRAW_SEED, MIN_DEPOSIT, POOL_SEED, RECEIPT_SEED, SLOT_HASHES_SYSVAR_ID},
+        constants::{
+            DEPOSIT_SEED, DRAW_SEED, LEADER_GAP_SLOTS, MIN_DEPOSIT, POOL_SEED, RECEIPT_SEED,
+            SLOT_HASHES_SYSVAR_ID,
+        },
         error::LuckySaveError,
         state::{Pool, PoolStatus, Saver},
     },
@@ -33,6 +36,7 @@ use {
 pub const USDC: u64 = 1_000_000;
 pub const DECIMALS: u8 = 6;
 pub const POOL_ID: u64 = 1;
+pub const POOL_NAME: &str = "Family Circle";
 pub const DRAW_INTERVAL_SECS: i64 = 3_600;
 pub const START_SLOT: u64 = 1_000;
 pub const START_TS: i64 = 1_800_000_000;
@@ -51,12 +55,13 @@ pub struct Env {
 }
 
 impl Env {
-    /// Program loaded, clock set, a 6-decimal mock USDC mint, and pool `POOL_ID` initialized.
+    /// Program loaded, clock set, a 6-decimal mock USDC mint, and pool `POOL_ID`
+    /// (named `POOL_NAME`) initialized.
     pub fn new() -> Self {
         let mut env = Self::without_pool();
         let authority = env.authority.insecure_clone();
         let relayer = env.relayer.pubkey();
-        assert_ok(env.initialize_pool(&authority, POOL_ID, DRAW_INTERVAL_SECS, relayer));
+        assert_ok(env.initialize_pool(&authority, POOL_ID, POOL_NAME, DRAW_INTERVAL_SECS, relayer));
         env
     }
 
@@ -126,6 +131,12 @@ impl Env {
 
     pub fn authority(&self) -> Keypair {
         self.authority.insecure_clone()
+    }
+
+    /// Points `pool`, `vault` and every pool helper below at circle `pool_id`.
+    pub fn use_pool(&mut self, pool_id: u64) {
+        self.pool = pool_address(pool_id);
+        self.vault = get_associated_token_address(&self.pool, &self.mint);
     }
 
     // ---------------------------------------------------------------- clock
@@ -226,6 +237,47 @@ impl Env {
         )
         .unwrap();
         assert_ok(send(&mut self.svm, &[ix], from, &[from]));
+    }
+
+    /// `owner`'s deposit box in the current pool: the PDA `["deposit", pool, owner]`.
+    pub fn deposit_box(&self, owner: &Pubkey) -> Pubkey {
+        Pubkey::find_program_address(
+            &[DEPOSIT_SEED, self.pool.as_ref(), owner.as_ref()],
+            &luckysave::id(),
+        )
+        .0
+    }
+
+    /// The box's USDC account: ATA(deposit box, mint), an off-curve owner.
+    pub fn deposit_box_ata(&self, owner: &Pubkey) -> Pubkey {
+        self.ata(&self.deposit_box(owner))
+    }
+
+    /// What a Pollar `sendPayment` to `owner`'s deposit box does: creates the
+    /// box's ATA if it is missing (idempotent), then a plain SPL transfer
+    /// into it, all signed by `from`. Nothing is credited yet.
+    pub fn pay_to_deposit_box(&mut self, from: &Keypair, owner: &Pubkey, amount: u64) {
+        let deposit_box = self.deposit_box(owner);
+        let ixs = [
+            spl_associated_token_account::instruction::create_associated_token_account_idempotent(
+                &from.pubkey(),
+                &deposit_box,
+                &self.mint,
+                &spl_token::ID,
+            ),
+            spl_token::instruction::transfer_checked(
+                &spl_token::ID,
+                &self.ata(&from.pubkey()),
+                &self.mint,
+                &self.ata(&deposit_box),
+                &from.pubkey(),
+                &[],
+                amount,
+                DECIMALS,
+            )
+            .unwrap(),
+        ];
+        assert_ok(send(&mut self.svm, &ixs, from, &[from]));
     }
 
     pub fn token_account(&self, address: &Pubkey) -> spl_token::state::Account {
@@ -337,6 +389,7 @@ impl Env {
         &self,
         authority: &Pubkey,
         pool_id: u64,
+        name: &str,
         draw_interval_secs: i64,
         relayer: Pubkey,
     ) -> Instruction {
@@ -345,6 +398,7 @@ impl Env {
             luckysave::id(),
             &luckysave::instruction::InitializePool {
                 pool_id,
+                name: name.to_string(),
                 draw_interval_secs,
                 relayer,
             }
@@ -366,10 +420,17 @@ impl Env {
         &mut self,
         authority: &Keypair,
         pool_id: u64,
+        name: &str,
         draw_interval_secs: i64,
         relayer: Pubkey,
     ) -> TxResult {
-        let ix = self.initialize_pool_ix(&authority.pubkey(), pool_id, draw_interval_secs, relayer);
+        let ix = self.initialize_pool_ix(
+            &authority.pubkey(),
+            pool_id,
+            name,
+            draw_interval_secs,
+            relayer,
+        );
         send(&mut self.svm, &[ix], authority, &[authority])
     }
 
@@ -473,6 +534,41 @@ impl Env {
         send(&mut self.svm, &[ix], signer, &[signer])
     }
 
+    pub fn sweep_deposit_ix(&self, payer: &Pubkey, owner: &Pubkey) -> Instruction {
+        let deposit_box = self.deposit_box(owner);
+        self.sweep_deposit_ix_with(payer, owner, &deposit_box, &self.ata(&deposit_box))
+    }
+
+    /// `sweep_deposit` naming arbitrary box accounts (for attack tests).
+    pub fn sweep_deposit_ix_with(
+        &self,
+        payer: &Pubkey,
+        owner: &Pubkey,
+        deposit_box: &Pubkey,
+        deposit_token_account: &Pubkey,
+    ) -> Instruction {
+        Instruction::new_with_bytes(
+            luckysave::id(),
+            &luckysave::instruction::SweepDeposit { owner: *owner }.data(),
+            luckysave::accounts::SweepDeposit {
+                payer: *payer,
+                pool: self.pool,
+                mint: self.mint,
+                vault: self.vault,
+                deposit_box: *deposit_box,
+                deposit_token_account: *deposit_token_account,
+                token_program: spl_token::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// Sweeps `owner`'s deposit box, signed (and paid) by `payer` alone.
+    pub fn sweep_deposit(&mut self, payer: &Keypair, owner: &Pubkey) -> TxResult {
+        let ix = self.sweep_deposit_ix(&payer.pubkey(), owner);
+        send(&mut self.svm, &[ix], payer, &[payer])
+    }
+
     pub fn fund_prize_ix(&self, funder: &Pubkey, amount: u64) -> Instruction {
         Instruction::new_with_bytes(
             luckysave::id(),
@@ -538,6 +634,25 @@ impl Env {
         send(&mut self.svm, &[ix], caller, &[caller])
     }
 
+    /// With the pool Drawing: produces every slot from `target - 2` through
+    /// `target + LEADER_GAP_SLOTS + 1` (filler hashes, `slot_hash` overrides)
+    /// and moves the clock past them, so `draw` can run.
+    pub fn produce_draw_slots(&mut self, overrides: &[(u64, [u8; 32])]) {
+        let target = self.pool_state().target_slot;
+        let last = target + LEADER_GAP_SLOTS + 1;
+        let entries: Vec<(u64, [u8; 32])> = ((target - 2)..=last)
+            .map(|slot| {
+                let hash = overrides
+                    .iter()
+                    .find(|(s, _)| *s == slot)
+                    .map_or_else(|| filler_hash(slot), |(_, h)| *h);
+                (slot, hash)
+            })
+            .collect();
+        self.set_slot_hashes(&entries);
+        self.set_slot(last + 1);
+    }
+
     pub fn rearm_draw(&mut self, caller: &Keypair) -> TxResult {
         let ix = Instruction::new_with_bytes(
             luckysave::id(),
@@ -599,6 +714,17 @@ impl Env {
         );
         send(&mut self.svm, &[ix], signer, &[signer])
     }
+}
+
+/// A distinct, recognisable hash for any slot without a chosen one.
+pub fn filler_hash(slot: u64) -> [u8; 32] {
+    let mut hash = [0xF1u8; 32];
+    hash[..8].copy_from_slice(&slot.to_le_bytes());
+    hash
+}
+
+pub fn slot_entries(slots: impl IntoIterator<Item = u64>) -> Vec<(u64, [u8; 32])> {
+    slots.into_iter().map(|s| (s, filler_hash(s))).collect()
 }
 
 pub fn pool_address(pool_id: u64) -> Pubkey {

@@ -24,7 +24,26 @@ export class AuthError extends Error {
   }
 }
 
-export type VerifiedUser = { userId: string; solanaAddress: string; email: string | null };
+export type VerifiedUser = {
+  userId: string;
+  solanaAddress: string;
+  email: string | null;
+  /** The primary wallet's custody: "internal" (embedded, e.g. Google), "smart" (passkey) or "external" (a wallet the user brought). */
+  walletType: string | null;
+  /** How the user signed in, as Pollar reports it (e.g. "google"); null when not reported. */
+  authProvider: string | null;
+};
+
+/**
+ * True for a Pollar user who signed in with their own wallet (Sign in with
+ * Solana) instead of an embedded one. Such a wallet can sign any transaction,
+ * so the payment-crediting fallback (/api/credit) does not serve it: wallet
+ * users save with `deposit` themselves.
+ */
+export function isExternalWallet(user: Pick<VerifiedUser, "walletType" | "authProvider">): boolean {
+  if ((user.walletType ?? "").toLowerCase() === "external") return true;
+  return /wallet|siws|external/i.test(user.authProvider ?? "");
+}
 
 type Envelope<T> = { success?: boolean; code?: string; content?: T; message?: string };
 type VerifyContent = {
@@ -86,8 +105,9 @@ export async function verifyPollarUser(token: string): Promise<VerifiedUser> {
   }
 
   const email = content.profile?.email ?? null;
+  const about = { email, walletType: content.wallet?.type ?? null, authProvider: content.authProvider ?? null };
   if (isSolanaAddress(content.wallet?.address)) {
-    return { userId: content.userId, solanaAddress: content.wallet!.address, email };
+    return { userId: content.userId, solanaAddress: content.wallet!.address, ...about };
   }
 
   // Multichain app: the primary wallet is Stellar. Find the user's Solana wallet.
@@ -107,5 +127,5 @@ export async function verifyPollarUser(token: string): Promise<VerifiedUser> {
   if (!solana) {
     throw new AuthError(409, "NO_SOLANA_WALLET", "Your account doesn't have a Solana account yet. Enable Solana in Pollar.");
   }
-  return { userId: content.userId, solanaAddress: solana.public_key, email };
+  return { userId: content.userId, solanaAddress: solana.public_key, ...about };
 }

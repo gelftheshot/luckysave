@@ -1,8 +1,8 @@
 use anchor_lang::prelude::*;
 
 /// Custom errors. Codes start at 6000 in this order (PoolFull = 6000,
-/// InvalidSlotHashes = 6014, RemainderTooSmall = 6017); the app relies on the
-/// order, so append only.
+/// InvalidSlotHashes = 6014, RemainderTooSmall = 6017, InvalidName = 6018,
+/// DepositBoxEmpty = 6019); the app relies on the order, so append only.
 #[error_code]
 pub enum LuckySaveError {
     #[msg("The pool is full: it already has the maximum of 64 savers")]
@@ -17,13 +17,13 @@ pub enum LuckySaveError {
     NoPrize,
     #[msg("There are no savers in the pool")]
     NoSavers,
-    #[msg("The draw's target slot has not been reached yet: try again in a few seconds")]
+    #[msg("The draw's slots have not been produced yet (the target slot and the slot 8 later): try again in a few seconds")]
     TargetSlotNotReached,
     #[msg(
         "The draw window has passed (the target slot hash is no longer available): call rearm_draw"
     )]
     DrawExpired,
-    #[msg("rearm_draw is only allowed once the draw window has passed (the target slot's hash is gone and 400+ slots have elapsed); until then, call draw")]
+    #[msg("rearm_draw is only allowed once the draw window has passed (exactly when draw fails with DrawExpired); until then, call draw")]
     RearmNotAllowed,
     #[msg("Insufficient balance: you cannot withdraw more than you have saved")]
     InsufficientBalance,
@@ -45,4 +45,8 @@ pub enum LuckySaveError {
     NextDrawTooFar,
     #[msg("A partial withdrawal must leave at least 1 USDC saved: withdraw everything, or leave at least 1 USDC")]
     RemainderTooSmall,
+    #[msg("The circle name must be 1 to 32 bytes long, not counting spaces at either end (emoji and accented letters take 2 to 4 bytes each)")]
+    InvalidName,
+    #[msg("Nothing to sweep: no USDC has arrived in this saver's deposit box yet")]
+    DepositBoxEmpty,
 }

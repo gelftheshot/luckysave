@@ -10,7 +10,9 @@
     {
       "name": "credit_deposit",
       "docs": [
-        "Credits USDC that already arrived in the vault to `owner`. Signer: relayer."
+        "Credits USDC that already arrived in the vault to `owner`. Signer:",
+        "relayer. A fallback for wallets that cannot pay a deposit box (see",
+        "`sweep_deposit`)."
       ],
       "discriminator": [
         4,
@@ -242,7 +244,8 @@
     {
       "name": "draw",
       "docs": [
-        "Picks the winner from the target slot's hash. Permissionless."
+        "Picks the winner from two slot hashes: the first blocks at or after",
+        "`target_slot` and `target_slot + LEADER_GAP_SLOTS`. Permissionless."
       ],
       "discriminator": [
         61,
@@ -293,7 +296,7 @@
         {
           "name": "slot_hashes",
           "docs": [
-            "parsed by `parse_slot_hashes` (too large to deserialize as a whole)."
+            "parsed by `draw_window` (too large to deserialize as a whole)."
           ],
           "address": "SysvarS1otHashes111111111111111111111111111"
         },
@@ -431,7 +434,9 @@
     {
       "name": "initialize_pool",
       "docs": [
-        "Creates the pool PDA and its vault ATA. Signer: authority (payer)."
+        "Creates a prize circle: the pool PDA and its vault ATA. Permissionless;",
+        "the signer (payer) becomes the circle's authority and creator. `name`",
+        "is trimmed and must then be 1 to 32 bytes (`InvalidName`)."
       ],
       "discriminator": [
         95,
@@ -446,6 +451,9 @@
       "accounts": [
         {
           "name": "authority",
+          "docs": [
+            "Pays for the pool and vault, and becomes `authority` and `creator`."
+          ],
           "writable": true,
           "signer": true
         },
@@ -554,6 +562,10 @@
           "type": "u64"
         },
         {
+          "name": "name",
+          "type": "string"
+        },
+        {
           "name": "draw_interval_secs",
           "type": "i64"
         },
@@ -566,7 +578,8 @@
     {
       "name": "rearm_draw",
       "docs": [
-        "Sets a new target slot after the draw window passed. Permissionless."
+        "Sets a new target slot once the draw window has passed (exactly when",
+        "`draw` fails with `DrawExpired`). Permissionless."
       ],
       "discriminator": [
         192,
@@ -649,6 +662,118 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "sweep_deposit",
+      "docs": [
+        "Moves everything in `owner`'s deposit box (the PDA `[\"deposit\", pool,",
+        "owner]`) into the vault and credits it to `owner`. Permissionless: the",
+        "box's address decides who is credited, not the caller."
+      ],
+      "discriminator": [
+        224,
+        194,
+        238,
+        57,
+        190,
+        119,
+        255,
+        234
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone: pays the transaction fee, and has no say over where the money goes."
+          ],
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "deposit_box",
+          "docs": [
+            "(checked by `seeds`). It holds no data and is never created: it only",
+            "owns `deposit_token_account`, and the program signs for it here."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  112,
+                  111,
+                  115,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "arg",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deposit_token_account",
+          "docs": [
+            "until something is sent to the box (the sender, or the app, creates it",
+            "with the Associated Token program); a missing or empty account fails",
+            "with `DepositBoxEmpty`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "owner",
+          "type": "pubkey"
+        }
+      ]
     },
     {
       "name": "sweep_unallocated",
@@ -1090,7 +1215,7 @@
     {
       "code": 6005,
       "name": "TargetSlotNotReached",
-      "msg": "The draw's target slot has not been reached yet: try again in a few seconds"
+      "msg": "The draw's slots have not been produced yet (the target slot and the slot 8 later): try again in a few seconds"
     },
     {
       "code": 6006,
@@ -1100,7 +1225,7 @@
     {
       "code": 6007,
       "name": "RearmNotAllowed",
-      "msg": "rearm_draw is only allowed once the draw window has passed (the target slot's hash is gone and 400+ slots have elapsed); until then, call draw"
+      "msg": "rearm_draw is only allowed once the draw window has passed (exactly when draw fails with DrawExpired); until then, call draw"
     },
     {
       "code": 6008,
@@ -1151,6 +1276,16 @@
       "code": 6017,
       "name": "RemainderTooSmall",
       "msg": "A partial withdrawal must leave at least 1 USDC saved: withdraw everything, or leave at least 1 USDC"
+    },
+    {
+      "code": 6018,
+      "name": "InvalidName",
+      "msg": "The circle name must be 1 to 32 bytes long, not counting spaces at either end (emoji and accented letters take 2 to 4 bytes each)"
+    },
+    {
+      "code": 6019,
+      "name": "DepositBoxEmpty",
+      "msg": "Nothing to sweep: no USDC has arrived in this saver's deposit box yet"
     }
   ],
   "types": [
@@ -1212,7 +1347,9 @@
           {
             "name": "via",
             "docs": [
-              "0 = signed by the saver's wallet (`deposit`), 1 = credited by the relayer (`credit_deposit`)."
+              "0 = signed by the saver's wallet (`deposit`), 1 = credited by the",
+              "relayer (`credit_deposit`), 2 = swept from the saver's deposit box",
+              "(`sweep_deposit`, which anyone can call)."
             ],
             "type": "u8"
           }
@@ -1221,6 +1358,9 @@
     },
     {
       "name": "DrawCompleted",
+      "docs": [
+        "The same draw inputs and outcome as the DrawRecord of `round`."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1241,11 +1381,30 @@
             "type": "u64"
           },
           {
-            "name": "hash_slot",
+            "name": "hash_slot_a",
+            "docs": [
+              "Slot of hash A: the first block at or after `target_slot`."
+            ],
             "type": "u64"
           },
           {
-            "name": "slot_hash",
+            "name": "slot_hash_a",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "hash_slot_b",
+            "docs": [
+              "Slot of hash B: the first block at or after `target_slot + LEADER_GAP_SLOTS`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash_b",
             "type": {
               "array": [
                 "u8",
@@ -1280,7 +1439,8 @@
     {
       "name": "DrawRecord",
       "docs": [
-        "PDA `[\"draw\", pool, round.to_le_bytes()]`: everything needed to re-verify a draw."
+        "PDA `[\"draw\", pool, round.to_le_bytes()]`: everything needed to re-verify a",
+        "draw. `random = sha256(slot_hash_a || slot_hash_b || pool || u32_le(round))`."
       ],
       "type": {
         "kind": "struct",
@@ -1298,14 +1458,31 @@
             "type": "u64"
           },
           {
-            "name": "hash_slot",
+            "name": "hash_slot_a",
             "docs": [
-              "The slot whose hash was used."
+              "Slot of hash A: the first block at or after `target_slot`."
             ],
             "type": "u64"
           },
           {
-            "name": "slot_hash",
+            "name": "slot_hash_a",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "hash_slot_b",
+            "docs": [
+              "Slot of hash B: the first block at or after",
+              "`target_slot + LEADER_GAP_SLOTS`, normally from another leader than A."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash_b",
             "type": {
               "array": [
                 "u8",
@@ -1390,9 +1567,14 @@
     {
       "name": "Pool",
       "docs": [
-        "PDA `[\"pool\", pool_id.to_le_bytes()]`.",
+        "PDA `[\"pool\", pool_id.to_le_bytes()]`. A prize circle: anyone can create",
+        "one with an unused `pool_id`, and every circle has its own vault, savers,",
+        "prize pot and draws.",
         "",
-        "Vault invariant: `vault.amount >= total_principal + prize_pot`."
+        "Vault invariant: `vault.amount >= total_principal + prize_pot`.",
+        "",
+        "Fixed-size fields come first, so each keeps a fixed offset (usable in",
+        "`memcmp` filters); the variable-length `name` and `savers` come last."
       ],
       "type": {
         "kind": "struct",
@@ -1493,6 +1675,22 @@
             "type": "u64"
           },
           {
+            "name": "creator",
+            "docs": [
+              "The wallet that created the circle: `authority` at creation."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "The circle's display name, chosen by its creator: trimmed, 1 to",
+              "`MAX_NAME_LEN` bytes of UTF-8. Not unique and not verified, so a",
+              "circle is identified by its address (or `pool_id`), never by its name."
+            ],
+            "type": "string"
+          },
+          {
             "name": "savers",
             "type": {
               "vec": {
@@ -1568,10 +1766,10 @@
           {
             "name": "managed",
             "docs": [
-              "True when `credit_deposit` created this entry (a Pollar saver, whose",
-              "wallet cannot sign program instructions): the relayer may withdraw for",
-              "it. A deposit signed by the owner clears it. Wallet savers can only be",
-              "withdrawn by their owner."
+              "True when `credit_deposit` or `sweep_deposit` created this entry (a",
+              "Pollar saver, whose wallet cannot sign program instructions): the",
+              "relayer may withdraw for it. A deposit signed by the owner clears it.",
+              "Wallet savers can only be withdrawn by their owner."
             ],
             "type": "bool"
           }
@@ -1651,6 +1849,17 @@
   ],
   "constants": [
     {
+      "name": "DEPOSIT_SEED",
+      "docs": [
+        "Seed of a saver's deposit box: the PDA `[\"deposit\", pool, owner]`. The box",
+        "holds no data and is never created. USDC sent to its address lands in",
+        "ATA(deposit box, mint), and only `sweep_deposit` can move it: into this",
+        "pool's vault, credited to `owner`."
+      ],
+      "type": "bytes",
+      "value": "[100, 101, 112, 111, 115, 105, 116]"
+    },
+    {
       "name": "DRAW_DELAY_SLOTS",
       "docs": [
         "`start_draw` sets `target_slot = current_slot + DRAW_DELAY_SLOTS`."
@@ -1667,6 +1876,18 @@
       "value": "[100, 114, 97, 119]"
     },
     {
+      "name": "LEADER_GAP_SLOTS",
+      "docs": [
+        "Distance between the draw's two slot hashes. `draw` mixes hash A, from the",
+        "first block at or after `target_slot`, and hash B, from the first block at",
+        "or after `target_slot + LEADER_GAP_SLOTS`. Solana leaders produce 4",
+        "consecutive slots, so A and B normally come from different leaders. `draw`",
+        "(and `rearm_draw`) need `current_slot > target_slot + LEADER_GAP_SLOTS`."
+      ],
+      "type": "u64",
+      "value": "8"
+    },
+    {
       "name": "MAX_DRAW_INTERVAL_SECS",
       "docs": [
         "Longest allowed `draw_interval_secs` (30 days). `update_settings` also",
@@ -1674,6 +1895,15 @@
       ],
       "type": "i64",
       "value": "2592000"
+    },
+    {
+      "name": "MAX_NAME_LEN",
+      "docs": [
+        "Longest prize circle (pool) name, in bytes of UTF-8 after trimming the",
+        "whitespace at both ends. Emoji and accented letters take 2 to 4 bytes each."
+      ],
+      "type": "u16",
+      "value": "32"
     },
     {
       "name": "MAX_SAVERS",
@@ -1708,14 +1938,6 @@
       ],
       "type": "bytes",
       "value": "[112, 111, 111, 108]"
-    },
-    {
-      "name": "REARM_AFTER_SLOTS",
-      "docs": [
-        "`rearm_draw` is allowed once `current_slot > target_slot + REARM_AFTER_SLOTS`."
-      ],
-      "type": "u64",
-      "value": "400"
     },
     {
       "name": "RECEIPT_SEED",

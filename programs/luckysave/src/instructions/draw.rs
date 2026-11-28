@@ -4,7 +4,7 @@ use crate::{
     constants::*,
     error::LuckySaveError,
     events::DrawCompleted,
-    randomness::{compute_random, compute_ticket, parse_slot_hashes, pick_winner},
+    randomness::{compute_random, compute_ticket, draw_window, pick_winner, DrawWindow},
     state::{DrawRecord, Pool, PoolStatus, SaverSnapshot},
 };
 
@@ -33,7 +33,7 @@ pub struct Draw<'info> {
     pub draw_record: Account<'info, DrawRecord>,
 
     /// CHECK: Address-constrained to the SlotHashes sysvar. Its raw data is
-    /// parsed by `parse_slot_hashes` (too large to deserialize as a whole).
+    /// parsed by `draw_window` (too large to deserialize as a whole).
     #[account(address = SLOT_HASHES_SYSVAR_ID)]
     pub slot_hashes: UncheckedAccount<'info>,
 
@@ -49,14 +49,17 @@ pub fn handle_draw(ctx: Context<Draw>) -> Result<()> {
         pool.status == PoolStatus::Drawing,
         LuckySaveError::DrawNotReady
     );
-    require!(
-        clock.slot > pool.target_slot,
-        LuckySaveError::TargetSlotNotReached
-    );
 
-    let (hash_slot, slot_hash) = {
+    // Two hashes from different leader windows: A, the first block at or
+    // after the target slot, and B, the first block at or after
+    // `target_slot + LEADER_GAP_SLOTS`. `rearm_draw` uses the same decision.
+    let hashes = {
         let data = ctx.accounts.slot_hashes.try_borrow_data()?;
-        parse_slot_hashes(&data, pool.target_slot)?
+        match draw_window(&data, pool.target_slot, clock.slot)? {
+            DrawWindow::Ready(hashes) => hashes,
+            DrawWindow::NotReached => return err!(LuckySaveError::TargetSlotNotReached),
+            DrawWindow::Expired => return err!(LuckySaveError::DrawExpired),
+        }
     };
 
     let round_next = pool
@@ -64,7 +67,12 @@ pub fn handle_draw(ctx: Context<Draw>) -> Result<()> {
         .checked_add(1)
         .ok_or(LuckySaveError::MathOverflow)?;
     let snapshot_total = pool.snapshot_total;
-    let random = compute_random(&slot_hash, &pool_key, round_next);
+    let random = compute_random(
+        &hashes.slot_hash_a,
+        &hashes.slot_hash_b,
+        &pool_key,
+        round_next,
+    );
     let ticket = compute_ticket(&random, snapshot_total).ok_or(LuckySaveError::NoSavers)?;
 
     // The saver list has been frozen since start_draw (deposits, credits and
@@ -116,8 +124,10 @@ pub fn handle_draw(ctx: Context<Draw>) -> Result<()> {
         pool: pool_key,
         round: round_next,
         target_slot,
-        hash_slot,
-        slot_hash,
+        hash_slot_a: hashes.hash_slot_a,
+        slot_hash_a: hashes.slot_hash_a,
+        hash_slot_b: hashes.hash_slot_b,
+        slot_hash_b: hashes.slot_hash_b,
         random,
         snapshot_total,
         ticket,
@@ -133,8 +143,10 @@ pub fn handle_draw(ctx: Context<Draw>) -> Result<()> {
         winner,
         prize,
         ticket,
-        hash_slot,
-        slot_hash,
+        hash_slot_a: hashes.hash_slot_a,
+        slot_hash_a: hashes.slot_hash_a,
+        hash_slot_b: hashes.hash_slot_b,
+        slot_hash_b: hashes.slot_hash_b,
     });
     Ok(())
 }

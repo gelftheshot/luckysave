@@ -1,11 +1,20 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useNowSecs } from "@/lib/hooks";
 import { splitCountdown } from "@/lib/format";
 import { cx, Skeleton } from "./ui";
 
-/** Big D/H/M/S countdown to a unix timestamp (seconds). Renders on the client only. */
-export function Countdown({ target, size = "lg", doneLabel = "Any moment now" }: { target: number; size?: "md" | "lg"; doneLabel?: string }) {
+/** Big D/H/M/S countdown to a unix timestamp (seconds); `doneLabel` once it ends. Renders on the client only. */
+export function Countdown({
+  target,
+  size = "lg",
+  doneLabel = "Any moment now",
+}: {
+  target: number;
+  size?: "md" | "lg";
+  doneLabel?: ReactNode;
+}) {
   const now = useNowSecs();
   if (!now) return <Skeleton className={size === "lg" ? "h-14 w-56" : "h-9 w-40"} />;
   const left = target - now;

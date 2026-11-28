@@ -25,16 +25,20 @@ declare_id!("2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ");
 pub mod luckysave {
     use super::*;
 
-    /// Creates the pool PDA and its vault ATA. Signer: authority (payer).
+    /// Creates a prize circle: the pool PDA and its vault ATA. Permissionless;
+    /// the signer (payer) becomes the circle's authority and creator. `name`
+    /// is trimmed and must then be 1 to 32 bytes (`InvalidName`).
     pub fn initialize_pool(
         ctx: Context<InitializePool>,
         pool_id: u64,
+        name: String,
         draw_interval_secs: i64,
         relayer: Pubkey,
     ) -> Result<()> {
         instructions::initialize_pool::handle_initialize_pool(
             ctx,
             pool_id,
+            name,
             draw_interval_secs,
             relayer,
         )
@@ -45,7 +49,16 @@ pub mod luckysave {
         instructions::deposit::handle_deposit(ctx, amount)
     }
 
-    /// Credits USDC that already arrived in the vault to `owner`. Signer: relayer.
+    /// Moves everything in `owner`'s deposit box (the PDA `["deposit", pool,
+    /// owner]`) into the vault and credits it to `owner`. Permissionless: the
+    /// box's address decides who is credited, not the caller.
+    pub fn sweep_deposit(ctx: Context<SweepDeposit>, owner: Pubkey) -> Result<()> {
+        instructions::sweep_deposit::handle_sweep_deposit(ctx, owner)
+    }
+
+    /// Credits USDC that already arrived in the vault to `owner`. Signer:
+    /// relayer. A fallback for wallets that cannot pay a deposit box (see
+    /// `sweep_deposit`).
     pub fn credit_deposit(
         ctx: Context<CreditDeposit>,
         owner: Pubkey,
@@ -72,12 +85,14 @@ pub mod luckysave {
         instructions::start_draw::handle_start_draw(ctx)
     }
 
-    /// Picks the winner from the target slot's hash. Permissionless.
+    /// Picks the winner from two slot hashes: the first blocks at or after
+    /// `target_slot` and `target_slot + LEADER_GAP_SLOTS`. Permissionless.
     pub fn draw(ctx: Context<Draw>) -> Result<()> {
         instructions::draw::handle_draw(ctx)
     }
 
-    /// Sets a new target slot after the draw window passed. Permissionless.
+    /// Sets a new target slot once the draw window has passed (exactly when
+    /// `draw` fails with `DrawExpired`). Permissionless.
     pub fn rearm_draw(ctx: Context<RearmDraw>) -> Result<()> {
         instructions::rearm_draw::handle_rearm_draw(ctx)
     }

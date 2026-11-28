@@ -1,7 +1,9 @@
 use anchor_lang::prelude::*;
 
 use crate::{
-    constants::{MAX_DRAW_INTERVAL_SECS, MAX_SAVERS, MIN_DEPOSIT, MIN_DRAW_INTERVAL_SECS},
+    constants::{
+        MAX_DRAW_INTERVAL_SECS, MAX_NAME_LEN, MAX_SAVERS, MIN_DEPOSIT, MIN_DRAW_INTERVAL_SECS,
+    },
     error::LuckySaveError,
 };
 
@@ -24,10 +26,10 @@ pub struct Saver {
     /// draw (always 0 before the first draw). It does not count in the next
     /// draw; every draw resets it to 0. Withdrawals take fresh money first.
     pub fresh: u64,
-    /// True when `credit_deposit` created this entry (a Pollar saver, whose
-    /// wallet cannot sign program instructions): the relayer may withdraw for
-    /// it. A deposit signed by the owner clears it. Wallet savers can only be
-    /// withdrawn by their owner.
+    /// True when `credit_deposit` or `sweep_deposit` created this entry (a
+    /// Pollar saver, whose wallet cannot sign program instructions): the
+    /// relayer may withdraw for it. A deposit signed by the owner clears it.
+    /// Wallet savers can only be withdrawn by their owner.
     pub managed: bool,
 }
 
@@ -49,9 +51,14 @@ pub struct SaverSnapshot {
     pub balance: u64,
 }
 
-/// PDA `["pool", pool_id.to_le_bytes()]`.
+/// PDA `["pool", pool_id.to_le_bytes()]`. A prize circle: anyone can create
+/// one with an unused `pool_id`, and every circle has its own vault, savers,
+/// prize pot and draws.
 ///
 /// Vault invariant: `vault.amount >= total_principal + prize_pot`.
+///
+/// Fixed-size fields come first, so each keeps a fixed offset (usable in
+/// `memcmp` filters); the variable-length `name` and `savers` come last.
 #[account]
 #[derive(InitSpace)]
 pub struct Pool {
@@ -80,6 +87,13 @@ pub struct Pool {
     pub round: u32,
     pub last_winner: Pubkey,
     pub last_prize: u64,
+    /// The wallet that created the circle: `authority` at creation.
+    pub creator: Pubkey,
+    /// The circle's display name, chosen by its creator: trimmed, 1 to
+    /// `MAX_NAME_LEN` bytes of UTF-8. Not unique and not verified, so a
+    /// circle is identified by its address (or `pool_id`), never by its name.
+    #[max_len(MAX_NAME_LEN)]
+    pub name: String,
     #[max_len(MAX_SAVERS)]
     pub savers: Vec<Saver>,
 }
@@ -92,8 +106,10 @@ impl Pool {
     /// Adds `amount` to `owner`'s balance, creating the saver entry if needed.
     ///
     /// `owner_signed`: true for `deposit` (the owner's wallet signed), false for
-    /// `credit_deposit` (the relayer credited a payment). A new entry created by
-    /// a credit is `managed`; a deposit signed by the owner clears `managed`.
+    /// `credit_deposit` (the relayer credited a payment) and `sweep_deposit`
+    /// (anyone swept the owner's deposit box). A new entry created without the
+    /// owner's signature is `managed`; a deposit signed by the owner clears
+    /// `managed`, and other credits leave it as it is.
     /// After the first draw the amount is also `fresh`: it starts counting in
     /// draws only once a draw has completed.
     pub fn credit_saver(&mut self, owner: Pubkey, amount: u64, owner_signed: bool) -> Result<()> {
@@ -196,6 +212,18 @@ pub fn validate_draw_interval(draw_interval_secs: i64) -> Result<()> {
     Ok(())
 }
 
+/// Returns the circle name to store: `name` without the whitespace at both
+/// ends (Unicode `White_Space`, as `str::trim`), which must then be 1 to
+/// `MAX_NAME_LEN` bytes of UTF-8. Otherwise `InvalidName`.
+pub fn validate_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    require!(
+        !name.is_empty() && name.len() <= usize::from(MAX_NAME_LEN),
+        LuckySaveError::InvalidName
+    );
+    Ok(name.to_string())
+}
+
 /// PDA `["receipt", pool, payment_id]`. Its existence marks the payment as credited.
 #[account]
 #[derive(InitSpace)]
@@ -208,16 +236,21 @@ pub struct CreditReceipt {
     pub credited_at: i64,
 }
 
-/// PDA `["draw", pool, round.to_le_bytes()]`: everything needed to re-verify a draw.
+/// PDA `["draw", pool, round.to_le_bytes()]`: everything needed to re-verify a
+/// draw. `random = sha256(slot_hash_a || slot_hash_b || pool || u32_le(round))`.
 #[account]
 #[derive(InitSpace)]
 pub struct DrawRecord {
     pub pool: Pubkey,
     pub round: u32,
     pub target_slot: u64,
-    /// The slot whose hash was used.
-    pub hash_slot: u64,
-    pub slot_hash: [u8; 32],
+    /// Slot of hash A: the first block at or after `target_slot`.
+    pub hash_slot_a: u64,
+    pub slot_hash_a: [u8; 32],
+    /// Slot of hash B: the first block at or after
+    /// `target_slot + LEADER_GAP_SLOTS`, normally from another leader than A.
+    pub hash_slot_b: u64,
+    pub slot_hash_b: [u8; 32],
     pub random: [u8; 32],
     pub snapshot_total: u64,
     pub ticket: u64,
@@ -230,4 +263,46 @@ pub struct DrawRecord {
     /// sum to `snapshot_total`; `winner_index` indexes this list.
     #[max_len(MAX_SAVERS)]
     pub savers: Vec<SaverSnapshot>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // "\u{e9}" is a 2-byte letter (é), "\u{1f389}" a 4-byte emoji.
+
+    #[test]
+    fn validate_name_trims_and_accepts_1_to_32_bytes() {
+        assert_eq!(validate_name("Family Circle").unwrap(), "Family Circle");
+        // Whitespace at both ends is dropped (tabs, newlines and no-break
+        // spaces too); inner spaces stay.
+        assert_eq!(
+            validate_name(" \t Book  Club \n\u{a0}").unwrap(),
+            "Book  Club"
+        );
+        assert_eq!(validate_name("a").unwrap(), "a");
+        let longest = "x".repeat(32);
+        assert_eq!(validate_name(&longest).unwrap(), longest);
+        // Only the trimmed name must fit.
+        assert_eq!(validate_name(&format!("   {longest}\t ")).unwrap(), longest);
+        // The limit counts bytes: 16 two-byte letters or 8 emoji fit.
+        assert_eq!(validate_name(&"\u{e9}".repeat(16)).unwrap().len(), 32);
+        assert_eq!(validate_name(&"\u{1f389}".repeat(8)).unwrap().len(), 32);
+    }
+
+    #[test]
+    fn validate_name_rejects_empty_and_too_long_names() {
+        let invalid: anchor_lang::error::Error = LuckySaveError::InvalidName.into();
+        for empty in ["", " ", "\t\n \u{3000}"] {
+            assert_eq!(validate_name(empty).unwrap_err(), invalid, "{empty:?}");
+        }
+        for long in [
+            "x".repeat(33),
+            "\u{e9}".repeat(17),
+            "\u{1f389}".repeat(9),
+            "y".repeat(500),
+        ] {
+            assert_eq!(validate_name(&long).unwrap_err(), invalid, "{long:?}");
+        }
+    }
 }

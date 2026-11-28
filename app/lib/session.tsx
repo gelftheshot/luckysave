@@ -26,6 +26,8 @@ type SessionContextValue = {
   session: Session | null;
   connecting: boolean;
   phantomInstalled: boolean;
+  /** A phone browser without Phantom: the button opens this page inside the Phantom app instead. */
+  phantomViaApp: boolean;
   googleAvailable: boolean;
   signInWithGoogle: () => void;
   connectPhantom: () => void;
@@ -68,6 +70,14 @@ function subscribeDemoSession(cb: () => void) {
   return () => demoListeners.delete(cb);
 }
 
+const subscribeNothing = () => () => {};
+const isPhoneBrowser = () => /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent);
+
+/** Phantom's universal link that opens `url` in the Phantom app's own browser (where the wallet is available). */
+export function phantomBrowseLink(url: string, origin: string): string {
+  return `https://phantom.app/ul/browse/${encodeURIComponent(url)}?ref=${encodeURIComponent(origin)}`;
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const pollar = usePollarApi();
   const { wallets, wallet, select, connect, disconnect, publicKey, connected, connecting } = useWallet();
@@ -77,6 +87,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const phantom = wallets.find((w) => w.adapter.name === PhantomWalletName);
   const phantomInstalled =
     phantom?.readyState === WalletReadyState.Installed || phantom?.readyState === WalletReadyState.Loadable;
+  const phone = useSyncExternalStore(subscribeNothing, isPhoneBrowser, () => false);
+  const phantomViaApp = !phantomInstalled && phone;
 
   // select() only takes effect on the next render; connect once Phantom is the selected wallet.
   useEffect(() => {
@@ -102,7 +114,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!phantomInstalled) {
-      window.open("https://phantom.com/download", "_blank", "noopener,noreferrer");
+      // On a phone the extension is never there: open this page in the Phantom app's browser instead.
+      if (phone) window.location.href = phantomBrowseLink(window.location.href, window.location.origin);
+      else window.open("https://phantom.com/download", "_blank", "noopener,noreferrer");
       return;
     }
     wantsPhantom.current = true;
@@ -112,7 +126,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } else {
       select(PhantomWalletName);
     }
-  }, [phantomInstalled, wallet, select, connect]);
+  }, [phantomInstalled, phone, wallet, select, connect]);
 
   const signOut = useCallback(() => {
     if (pollar.isAuthenticated) pollar.logout();
@@ -136,13 +150,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       connecting,
       phantomInstalled,
+      phantomViaApp,
       googleAvailable: pollar.available || isMockMode,
       signInWithGoogle,
       connectPhantom,
       signOut,
       pollar,
     }),
-    [session, connecting, phantomInstalled, pollar, signInWithGoogle, connectPhantom, signOut],
+    [session, connecting, phantomInstalled, phantomViaApp, pollar, signInWithGoogle, connectPhantom, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

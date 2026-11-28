@@ -19,6 +19,17 @@ export function formatUsd(base: bigint, opts: { cents?: boolean; compact?: boole
   return showCents ? `${sign}$${wholeStr}.${cents.toString().padStart(2, "0")}` : `${sign}$${wholeStr}`;
 }
 
+/**
+ * Short form for stat tiles and sentences: "$5", "$1.50", "$1,234", "$1.2M".
+ * Cents appear only when there are some and the amount is under $1,000, so a
+ * small prize like $1.50 is never cut to "$1".
+ */
+export function formatUsdShort(base: bigint): string {
+  const abs = base < ZERO ? -base : base;
+  const hasCents = (abs % USDC_UNIT) / BigInt(10 ** (USDC_DECIMALS - 2)) > ZERO;
+  return formatUsd(base, { cents: hasCents && abs < BigInt(1_000) * USDC_UNIT, compact: true });
+}
+
 /** Plain decimal string for inputs, e.g. 12_340_000n -> "12.34". */
 export function baseToDecimal(base: bigint): string {
   const whole = base / USDC_UNIT;

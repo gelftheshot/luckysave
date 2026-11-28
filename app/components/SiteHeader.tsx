@@ -7,18 +7,19 @@ import { cx } from "./ui";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
+    <Link href="/" className="flex shrink-0 items-center gap-2 text-lg font-semibold tracking-tight text-ink" aria-label="LuckySave home">
       <span aria-hidden className="grid size-8 place-items-center rounded-xl bg-brand text-sm font-bold text-white">
         L
       </span>
-      LuckySave
+      <span className="max-[400px]:hidden">LuckySave</span>
     </Link>
   );
 }
 
 const NAV = [
-  { href: "/draws", label: "Draws" },
-  { href: "/live", label: "Live" },
+  { href: "/circles", label: "Circles", match: ["/circles", "/c/"] },
+  { href: "/draws", label: "Draws", match: ["/draws"] },
+  { href: "/live", label: "Live", match: ["/live"] },
 ];
 
 export function SiteHeader() {
@@ -26,16 +27,16 @@ export function SiteHeader() {
   const { session } = useSession();
   return (
     <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-4">
         <Logo />
-        <nav className="flex items-center gap-1 text-sm font-medium">
+        <nav className="flex min-w-0 items-center gap-0.5 text-sm font-medium sm:gap-1">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className={cx(
-                "rounded-xl px-3 py-2 transition-colors hover:bg-white",
-                pathname.startsWith(item.href) ? "text-ink" : "text-muted",
+                "rounded-xl px-2.5 py-2 transition-colors hover:bg-white max-[359px]:px-1.5 sm:px-3",
+                item.match.some((m) => pathname.startsWith(m)) ? "text-ink" : "text-muted",
               )}
             >
               {item.label}
@@ -44,11 +45,18 @@ export function SiteHeader() {
           <Link
             href="/app"
             className={cx(
-              "ml-1 whitespace-nowrap rounded-xl px-3 py-2 font-semibold transition-colors",
+              "ml-1 whitespace-nowrap rounded-xl px-3 py-2 font-semibold transition-colors max-[359px]:ml-0.5 max-[359px]:px-2",
               session ? "bg-brand-soft text-brand-deep hover:bg-brand/15" : "bg-ink text-white hover:bg-ink/85",
             )}
           >
-            {session ? "My savings" : "Sign in"}
+            {session ? (
+              <>
+                <span className="max-[359px]:hidden">My savings</span>
+                <span className="hidden max-[359px]:inline">Savings</span>
+              </>
+            ) : (
+              "Sign in"
+            )}
           </Link>
         </nav>
       </div>

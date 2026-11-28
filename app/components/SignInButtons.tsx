@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { isMockMode } from "@/lib/config";
+import { PHANTOM_DEVNET_HINT } from "@/lib/errors";
 import { useSession } from "@/lib/session";
 import { Button } from "./ui";
 
@@ -28,7 +29,7 @@ function PhantomIcon() {
 
 /** "Continue with Google" (Pollar) and "Connect Phantom". Redirects to /app after signing in here. */
 export function SignInButtons({ stay = false }: { stay?: boolean }) {
-  const { session, signInWithGoogle, connectPhantom, connecting, googleAvailable, phantomInstalled } = useSession();
+  const { session, signInWithGoogle, connectPhantom, connecting, googleAvailable, phantomInstalled, phantomViaApp } = useSession();
   const router = useRouter();
   const clicked = useRef(false);
 
@@ -66,7 +67,7 @@ export function SignInButtons({ stay = false }: { stay?: boolean }) {
           connectPhantom();
         }}
       >
-        <PhantomIcon /> {phantomInstalled || isMockMode ? "Connect Phantom" : "Get Phantom"}
+        <PhantomIcon /> {phantomInstalled || isMockMode ? "Connect Phantom" : phantomViaApp ? "Open in Phantom" : "Get Phantom"}
       </Button>
       <p className="text-center text-xs text-muted">
         {googleAvailable
@@ -74,6 +75,11 @@ export function SignInButtons({ stay = false }: { stay?: boolean }) {
           : "Google sign-in isn't configured on this deployment yet."}
         {isMockMode && " Demo mode: both buttons open a demo account."}
       </p>
+      {!isMockMode && (
+        <p className="text-center text-xs text-muted">
+          Phantom must be on the test network: {PHANTOM_DEVNET_HINT}.
+        </p>
+      )}
     </div>
   );
 }

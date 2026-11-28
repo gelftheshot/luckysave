@@ -1,0 +1,61 @@
+/**
+ * The featured circle's devnet sponsor prize. Every draw pays out the whole
+ * prize pot, and on devnet there is no yield to refill it, so without this the
+ * featured circle would show a $0 prize and never draw again. When its pot is
+ * empty and someone is saving, the crank adds SPONSOR_PRIZE_USD (default $1)
+ * from the faucet wallet with the program's own `fund_prize`, at most once per
+ * round. It stands in for the interest savings would earn on mainnet, and the
+ * app labels the prize as sponsor-funded. Savers' deposits are never touched.
+ */
+import type { Program } from "@anchor-lang/core";
+import { PublicKey, type Connection, type Keypair, type TransactionInstruction } from "@solana/web3.js";
+import { buildFundPrizeIx, fetchTokenBalance, type PoolView } from "../program";
+import { getFaucet, serverEnv } from "./env";
+import { refundRateLimit, takeLimits } from "./http";
+
+const HOUR = 60 * 60_000;
+const ZERO = BigInt(0);
+
+export type SponsorPrize = {
+  ix: TransactionInstruction;
+  /** Fee payer first, then the sponsor (one key when they are the same). */
+  signers: Keypair[];
+  amount: bigint;
+  /** Gives the round's sponsorship back, when the transaction did not go through. */
+  release: () => void;
+};
+
+/** An open circle with savers and an empty prize pot (and a sponsor prize configured). */
+export function needsSponsorPrize(pool: Pick<PoolView, "status" | "prizePot" | "totalPrincipal">): boolean {
+  return serverEnv.sponsorPrize > ZERO && pool.status === "open" && pool.prizePot === ZERO && pool.totalPrincipal > ZERO;
+}
+
+/**
+ * The `fund_prize` instruction for the sponsor prize, or null when it is not
+ * needed, was already added this round (per server instance), the hourly
+ * budget (12) is used up, or the sponsor wallet lacks the test dollars.
+ */
+export async function prepareSponsorPrize(
+  connection: Connection,
+  program: Program,
+  pool: PoolView,
+  feePayer: Keypair,
+): Promise<SponsorPrize | null> {
+  const sponsor = getFaucet();
+  if (!sponsor || !needsSponsorPrize(pool)) return null;
+  const limits = takeLimits([
+    { key: `sponsor:${pool.address}:${pool.round}`, max: 1, windowMs: 6 * HOUR },
+    { key: "sponsor:all", max: 12, windowMs: HOUR },
+  ]);
+  if (!limits.ok) return null;
+  const release = () => limits.keys.forEach(refundRateLimit);
+
+  const amount = serverEnv.sponsorPrize;
+  const held = await fetchTokenBalance(connection, sponsor.publicKey, new PublicKey(pool.mint));
+  if (held < amount) {
+    release();
+    return null;
+  }
+  const ix = await buildFundPrizeIx(program, { funder: sponsor.publicKey, pool, amount });
+  return { ix, signers: [feePayer, sponsor], amount, release };
+}

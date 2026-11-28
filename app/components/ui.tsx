@@ -116,3 +116,16 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
     </Link>
   );
 }
+
+export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "brand" | "gold"; children: ReactNode }) {
+  const styles = {
+    neutral: "border-line bg-paper text-ink",
+    brand: "border-brand/20 bg-brand-soft text-brand-deep",
+    gold: "border-gold/20 bg-gold-soft text-gold",
+  }[tone];
+  return (
+    <span className={cx("inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold", styles)}>
+      {children}
+    </span>
+  );
+}

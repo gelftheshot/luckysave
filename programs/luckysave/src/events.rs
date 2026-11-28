@@ -5,7 +5,9 @@ use anchor_lang::prelude::*;
 pub struct Deposited {
     pub owner: Pubkey,
     pub amount: u64,
-    /// 0 = signed by the saver's wallet (`deposit`), 1 = credited by the relayer (`credit_deposit`).
+    /// 0 = signed by the saver's wallet (`deposit`), 1 = credited by the
+    /// relayer (`credit_deposit`), 2 = swept from the saver's deposit box
+    /// (`sweep_deposit`, which anyone can call).
     pub via: u8,
 }
 
@@ -41,14 +43,19 @@ pub struct DrawStarted {
     pub snapshot_total: u64,
 }
 
+/// The same draw inputs and outcome as the DrawRecord of `round`.
 #[event]
 pub struct DrawCompleted {
     pub round: u32,
     pub winner: Pubkey,
     pub prize: u64,
     pub ticket: u64,
-    pub hash_slot: u64,
-    pub slot_hash: [u8; 32],
+    /// Slot of hash A: the first block at or after `target_slot`.
+    pub hash_slot_a: u64,
+    pub slot_hash_a: [u8; 32],
+    /// Slot of hash B: the first block at or after `target_slot + LEADER_GAP_SLOTS`.
+    pub hash_slot_b: u64,
+    pub slot_hash_b: [u8; 32],
 }
 
 /// `start_draw` found no money that had been saved through a draw (every

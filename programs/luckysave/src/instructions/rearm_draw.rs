@@ -4,12 +4,13 @@ use crate::{
     constants::*,
     error::LuckySaveError,
     events::DrawStarted,
-    randomness::slot_hash_window_passed,
+    randomness::{draw_window, DrawWindow},
     state::{Pool, PoolStatus},
 };
 
-/// Permissionless. If nobody called `draw` while the target slot's hash was
-/// still in the SlotHashes window, commit to a new future slot.
+/// Permissionless. If nobody called `draw` while hash A (the first block at or
+/// after the target slot) was still in the SlotHashes window, commit to a new
+/// future slot.
 #[derive(Accounts)]
 pub struct RearmDraw<'info> {
     #[account(
@@ -32,21 +33,18 @@ pub fn handle_rearm_draw(ctx: Context<RearmDraw>) -> Result<()> {
         pool.status == PoolStatus::Drawing,
         LuckySaveError::RearmNotAllowed
     );
-    let rearm_after = pool
-        .target_slot
-        .checked_add(REARM_AFTER_SLOTS)
-        .ok_or(LuckySaveError::MathOverflow)?;
-    require!(clock.slot > rearm_after, LuckySaveError::RearmNotAllowed);
 
-    // While the target's hash is still available, `draw` must be used: allowing
-    // a rearm then would let anyone who dislikes the (already visible) outcome
-    // re-roll it. Rearm is therefore allowed exactly when `draw` fails with
-    // DrawExpired.
-    let window_passed = {
+    // Allowed exactly when `draw` fails with DrawExpired (the same decision):
+    // while both hashes are available the outcome is already visible, and a
+    // rearm then would let anyone who dislikes it re-roll it.
+    let window = {
         let data = ctx.accounts.slot_hashes.try_borrow_data()?;
-        slot_hash_window_passed(&data, pool.target_slot)?
+        draw_window(&data, pool.target_slot, clock.slot)?
     };
-    require!(window_passed, LuckySaveError::RearmNotAllowed);
+    require!(
+        window == DrawWindow::Expired,
+        LuckySaveError::RearmNotAllowed
+    );
 
     pool.target_slot = clock
         .slot

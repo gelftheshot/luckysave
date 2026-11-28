@@ -1,5 +1,6 @@
 {
-  "slot_hash": "77043b27742df21a484337418d555f7f229872a2f7825acce7aa27a8363fc3a4",
+  "slot_hash_a": "77043b27742df21a484337418d555f7f229872a2f7825acce7aa27a8363fc3a4",
+  "slot_hash_b": "987ef91eec087a6b1e256538b5327408109d0f8d02c0e64fe4c81c6ffa58eea0",
   "pool": "9NB9vdRewd9AKQG2TRdesiSAQNFf9eytgepsdzZ1ggBP",
   "round": 1,
   "savers": [
@@ -8,7 +9,7 @@
     { "owner": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse", "balance": "4000000" }
   ],
   "snapshot_total": "7500000",
-  "random": "eb24287b0d497360939faf1d31982a5ace1c681e26221fc1766674ebb9163956",
-  "ticket": "4938251",
-  "winner_index": 2
+  "random": "b1d19bbc376b65e0f44d4f6b1e1a009c2cedc7ef20481308f494e7c40d8d9234",
+  "ticket": "2835601",
+  "winner_index": 1
 }
