@@ -57,8 +57,8 @@ export const serverEnv = {
   rpcUrl: process.env.RPC_URL?.trim() || config.rpcUrl,
   pollarSecretKey: process.env.POLLAR_SECRET_KEY?.trim() || "",
   pollarServerUrl: (process.env.POLLAR_SERVER_URL?.trim() || "https://server.api.pollar.xyz").replace(/\/+$/, ""),
-  /** Test dollars sent per faucet request, in base units (FAUCET_AMOUNT_USD, default $5). */
-  faucetAmount: usdFromEnv(process.env.FAUCET_AMOUNT_USD, BigInt(5) * USDC_UNIT),
+  /** Test dollars sent per faucet request, in base units (FAUCET_AMOUNT_USD, default $2). */
+  faucetAmount: usdFromEnv(process.env.FAUCET_AMOUNT_USD, BigInt(2) * USDC_UNIT),
   /**
    * The featured circle's devnet sponsor prize, in base units (SPONSOR_PRIZE_USD,
    * default $1; 0 turns it off): when a draw has emptied the prize pot, the
