@@ -1,0 +1,14 @@
+{
+  "slot_hash": "77043b27742df21a484337418d555f7f229872a2f7825acce7aa27a8363fc3a4",
+  "pool": "9NB9vdRewd9AKQG2TRdesiSAQNFf9eytgepsdzZ1ggBP",
+  "round": 1,
+  "savers": [
+    { "owner": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9", "balance": "1000000" },
+    { "owner": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu", "balance": "2500000" },
+    { "owner": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse", "balance": "4000000" }
+  ],
+  "snapshot_total": "7500000",
+  "random": "eb24287b0d497360939faf1d31982a5ace1c681e26221fc1766674ebb9163956",
+  "ticket": "4938251",
+  "winner_index": 2
+}

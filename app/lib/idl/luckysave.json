@@ -1,0 +1,1532 @@
+{
+  "address": "2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ",
+  "metadata": {
+    "name": "luckysave",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "LuckySave: no-loss prize savings on Solana"
+  },
+  "instructions": [
+    {
+      "name": "credit_deposit",
+      "docs": [
+        "Credits USDC that already arrived in the vault to `owner`. Signer: relayer."
+      ],
+      "discriminator": [
+        4,
+        82,
+        10,
+        16,
+        162,
+        151,
+        85,
+        226
+      ],
+      "accounts": [
+        {
+          "name": "relayer",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "receipt",
+          "docs": [
+            "Replay protection: `init` fails if this payment was already credited."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  101,
+                  105,
+                  112,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "arg",
+                "path": "payment_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "owner",
+          "type": "pubkey"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "payment_id",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "deposit",
+      "docs": [
+        "Deposits from the owner's USDC ATA into the vault. Signer: owner."
+      ],
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "owner_token_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "draw",
+      "docs": [
+        "Picks the winner from the target slot's hash. Permissionless."
+      ],
+      "discriminator": [
+        61,
+        40,
+        62,
+        184,
+        31,
+        176,
+        24,
+        130
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "draw_record",
+          "docs": [
+            "PDA `[\"draw\", pool, u32_le(pool.round + 1)]`: the round this draw completes.",
+            "Clients derive it themselves (the IDL cannot express `round + 1`)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "slot_hashes",
+          "docs": [
+            "parsed by `parse_slot_hashes` (too large to deserialize as a whole)."
+          ],
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "fund_prize",
+      "docs": [
+        "Adds to the prize pot from the funder's ATA. Anyone."
+      ],
+      "discriminator": [
+        243,
+        117,
+        119,
+        184,
+        213,
+        156,
+        93,
+        153
+      ],
+      "accounts": [
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "funder_token_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "funder"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize_pool",
+      "docs": [
+        "Creates the pool PDA and its vault ATA. Signer: authority (payer)."
+      ],
+      "discriminator": [
+        95,
+        180,
+        10,
+        172,
+        84,
+        174,
+        232,
+        40
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "pool_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "ATA(pool PDA, mint). USDC sent to the pool PDA address lands here.",
+            "`init_if_needed`: anyone can create this ATA in advance (only the pool",
+            "PDA controls it), and that must not block pool creation."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "pool"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "pool_id",
+          "type": "u64"
+        },
+        {
+          "name": "draw_interval_secs",
+          "type": "i64"
+        },
+        {
+          "name": "relayer",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "rearm_draw",
+      "docs": [
+        "Sets a new target slot after the draw window passed. Permissionless."
+      ],
+      "discriminator": [
+        192,
+        130,
+        25,
+        46,
+        14,
+        73,
+        55,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "start_draw",
+      "docs": [
+        "Freezes the savers and sets the target slot. Permissionless."
+      ],
+      "discriminator": [
+        71,
+        97,
+        131,
+        126,
+        43,
+        246,
+        161,
+        180
+      ],
+      "accounts": [
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_settings",
+      "docs": [
+        "Admin settings. Signer: authority."
+      ],
+      "discriminator": [
+        81,
+        166,
+        51,
+        213,
+        158,
+        84,
+        157,
+        108
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "draw_interval_secs",
+          "type": {
+            "option": "i64"
+          }
+        },
+        {
+          "name": "relayer",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "next_draw_at",
+          "type": {
+            "option": "i64"
+          }
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Withdraws to the owner's ATA. Signer: the owner, or the relayer for them."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "authority_signer",
+          "docs": [
+            "The saver themself, or the pool's relayer acting for them. Pays for the",
+            "owner's ATA if it does not exist yet."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "saver_owner",
+          "docs": [
+            "the destination ATA, and it must equal `authority_signer` unless the",
+            "signer is the pool's relayer (checked on `pool`)."
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pool.pool_id",
+                "account": "Pool"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "owner_token_account",
+          "docs": [
+            "Funds can only go here: the owner's own ATA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "saver_owner"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "CreditReceipt",
+      "discriminator": [
+        31,
+        53,
+        7,
+        19,
+        86,
+        202,
+        177,
+        108
+      ]
+    },
+    {
+      "name": "DrawRecord",
+      "discriminator": [
+        249,
+        216,
+        8,
+        178,
+        230,
+        90,
+        230,
+        184
+      ]
+    },
+    {
+      "name": "Pool",
+      "discriminator": [
+        241,
+        154,
+        109,
+        4,
+        17,
+        177,
+        109,
+        188
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Deposited",
+      "discriminator": [
+        111,
+        141,
+        26,
+        45,
+        161,
+        35,
+        100,
+        57
+      ]
+    },
+    {
+      "name": "DrawCompleted",
+      "discriminator": [
+        193,
+        136,
+        37,
+        88,
+        180,
+        124,
+        96,
+        20
+      ]
+    },
+    {
+      "name": "DrawStarted",
+      "discriminator": [
+        101,
+        184,
+        241,
+        165,
+        221,
+        79,
+        19,
+        122
+      ]
+    },
+    {
+      "name": "PrizeFunded",
+      "discriminator": [
+        121,
+        155,
+        24,
+        51,
+        96,
+        29,
+        92,
+        153
+      ]
+    },
+    {
+      "name": "Withdrawn",
+      "discriminator": [
+        20,
+        89,
+        223,
+        198,
+        194,
+        124,
+        219,
+        13
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "PoolFull",
+      "msg": "The pool is full: it already has the maximum of 64 savers"
+    },
+    {
+      "code": 6001,
+      "name": "DrawInProgress",
+      "msg": "A prize draw is in progress. Deposits and withdrawals reopen as soon as the winner is picked"
+    },
+    {
+      "code": 6002,
+      "name": "DrawNotReady",
+      "msg": "The draw is not ready yet: wait for the next draw time (or for start_draw to be called)"
+    },
+    {
+      "code": 6003,
+      "name": "NoPrize",
+      "msg": "There is no prize to draw yet: the prize pot is empty"
+    },
+    {
+      "code": 6004,
+      "name": "NoSavers",
+      "msg": "There are no savers in the pool"
+    },
+    {
+      "code": 6005,
+      "name": "TargetSlotNotReached",
+      "msg": "The draw's target slot has not been reached yet: try again in a few seconds"
+    },
+    {
+      "code": 6006,
+      "name": "DrawExpired",
+      "msg": "The draw window has passed (the target slot hash is no longer available): call rearm_draw"
+    },
+    {
+      "code": 6007,
+      "name": "RearmNotAllowed",
+      "msg": "rearm_draw is only allowed once the draw window has passed (the target slot's hash is gone and 400+ slots have elapsed); until then, call draw"
+    },
+    {
+      "code": 6008,
+      "name": "InsufficientBalance",
+      "msg": "Insufficient balance: you cannot withdraw more than you have saved"
+    },
+    {
+      "code": 6009,
+      "name": "SaverNotFound",
+      "msg": "No savings found for this account in this pool"
+    },
+    {
+      "code": 6010,
+      "name": "Unauthorized",
+      "msg": "Not authorized: only the account owner, or the pool's relayer acting for them, can do this"
+    },
+    {
+      "code": 6011,
+      "name": "UnallocatedFundsMissing",
+      "msg": "The deposit has not arrived in the vault: there are no unallocated funds to credit"
+    },
+    {
+      "code": 6012,
+      "name": "AmountTooSmall",
+      "msg": "Amount too small: the minimum deposit is 0.10 USDC, and other amounts must be above zero"
+    },
+    {
+      "code": 6013,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6014,
+      "name": "InvalidSlotHashes",
+      "msg": "The SlotHashes sysvar data is invalid"
+    }
+  ],
+  "types": [
+    {
+      "name": "CreditReceipt",
+      "docs": [
+        "PDA `[\"receipt\", pool, payment_id]`. Its existence marks the payment as credited."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "payment_id",
+            "docs": [
+              "sha256(payment transaction signature bytes), set by the server."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "credited_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Deposited",
+      "docs": [
+        "A deposit was added to a saver's balance."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "via",
+            "docs": [
+              "0 = signed by the saver's wallet (`deposit`), 1 = credited by the relayer (`credit_deposit`)."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DrawCompleted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round",
+            "type": "u32"
+          },
+          {
+            "name": "winner",
+            "type": "pubkey"
+          },
+          {
+            "name": "prize",
+            "type": "u64"
+          },
+          {
+            "name": "ticket",
+            "type": "u64"
+          },
+          {
+            "name": "hash_slot",
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "DrawRecord",
+      "docs": [
+        "PDA `[\"draw\", pool, round.to_le_bytes()]`: everything needed to re-verify a draw."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "u32"
+          },
+          {
+            "name": "target_slot",
+            "type": "u64"
+          },
+          {
+            "name": "hash_slot",
+            "docs": [
+              "The slot whose hash was used."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "slot_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "random",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "snapshot_total",
+            "type": "u64"
+          },
+          {
+            "name": "ticket",
+            "type": "u64"
+          },
+          {
+            "name": "winner_index",
+            "type": "u16"
+          },
+          {
+            "name": "winner",
+            "type": "pubkey"
+          },
+          {
+            "name": "prize",
+            "type": "u64"
+          },
+          {
+            "name": "drawn_at",
+            "type": "i64"
+          },
+          {
+            "name": "savers",
+            "docs": [
+              "Balances at freeze time, in vault order, before the prize was added."
+            ],
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "SaverSnapshot"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "DrawStarted",
+      "docs": [
+        "Emitted by `start_draw`, and again by `rearm_draw` with the new target slot."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "round_next",
+            "type": "u32"
+          },
+          {
+            "name": "target_slot",
+            "type": "u64"
+          },
+          {
+            "name": "snapshot_total",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pool",
+      "docs": [
+        "PDA `[\"pool\", pool_id.to_le_bytes()]`.",
+        "",
+        "Vault invariant: `vault.amount >= total_principal + prize_pot`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pool_id",
+            "type": "u64"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Admin: may call `update_settings` only."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "relayer",
+            "docs": [
+              "Server key: may `credit_deposit` and trigger `withdraw` for a saver."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "docs": [
+              "ATA(pool PDA, mint)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "total_principal",
+            "docs": [
+              "Sum of all saver balances (deposits plus compounded prizes)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "prize_pot",
+            "docs": [
+              "Prize funds not yet awarded."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "draw_interval_secs",
+            "type": "i64"
+          },
+          {
+            "name": "next_draw_at",
+            "docs": [
+              "Unix seconds; `start_draw` is allowed at or after this time."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "PoolStatus"
+              }
+            }
+          },
+          {
+            "name": "target_slot",
+            "docs": [
+              "Set by `start_draw` (and `rearm_draw`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "snapshot_total",
+            "docs": [
+              "`total_principal` frozen at `start_draw`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "round",
+            "docs": [
+              "Number of completed draws."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "last_winner",
+            "type": "pubkey"
+          },
+          {
+            "name": "last_prize",
+            "type": "u64"
+          },
+          {
+            "name": "savers",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Saver"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Drawing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PrizeFunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "funder",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Saver",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "balance",
+            "type": "u64"
+          },
+          {
+            "name": "total_won",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SaverSnapshot",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "balance",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Withdrawn",
+      "docs": [
+        "Funds left the vault for the saver's own token account."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "by",
+            "docs": [
+              "The signer: the owner, or the pool's relayer acting for them."
+            ],
+            "type": "pubkey"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "DRAW_DELAY_SLOTS",
+      "docs": [
+        "`start_draw` sets `target_slot = current_slot + DRAW_DELAY_SLOTS`."
+      ],
+      "type": "u64",
+      "value": "8"
+    },
+    {
+      "name": "DRAW_SEED",
+      "docs": [
+        "Seed of a DrawRecord PDA: `[\"draw\", pool, round.to_le_bytes()]` (round: u32)."
+      ],
+      "type": "bytes",
+      "value": "[100, 114, 97, 119]"
+    },
+    {
+      "name": "MAX_SAVERS",
+      "docs": [
+        "Maximum number of savers in one pool."
+      ],
+      "type": "u16",
+      "value": "64"
+    },
+    {
+      "name": "MIN_DEPOSIT",
+      "docs": [
+        "Minimum deposit: 0.10 USDC (6 decimals)."
+      ],
+      "type": "u64",
+      "value": "100000"
+    },
+    {
+      "name": "POOL_SEED",
+      "docs": [
+        "Seed of the Pool PDA: `[\"pool\", pool_id.to_le_bytes()]`."
+      ],
+      "type": "bytes",
+      "value": "[112, 111, 111, 108]"
+    },
+    {
+      "name": "REARM_AFTER_SLOTS",
+      "docs": [
+        "`rearm_draw` is allowed once `current_slot > target_slot + REARM_AFTER_SLOTS`."
+      ],
+      "type": "u64",
+      "value": "400"
+    },
+    {
+      "name": "RECEIPT_SEED",
+      "docs": [
+        "Seed of a CreditReceipt PDA: `[\"receipt\", pool, payment_id]`."
+      ],
+      "type": "bytes",
+      "value": "[114, 101, 99, 101, 105, 112, 116]"
+    }
+  ]
+}

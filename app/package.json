@@ -1,0 +1,41 @@
+{
+  "name": "luckysave-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "vitest run",
+    "sync-idl": "node scripts/sync-idl.mjs",
+    "check-idl": "vitest run lib/program.test.ts"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.1.2",
+    "@noble/hashes": "1.8.0",
+    "@pollar/core": "0.12.0",
+    "@pollar/react": "0.12.0",
+    "@solana/spl-token": "0.4.14",
+    "@solana/wallet-adapter-base": "0.9.27",
+    "@solana/wallet-adapter-phantom": "0.9.28",
+    "@solana/wallet-adapter-react": "0.15.39",
+    "@solana/web3.js": "1.98.4",
+    "bs58": "6.0.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "swr": "2.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "3.2.4"
+  }
+}

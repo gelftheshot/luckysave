@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { formatDate, formatUsd, shortAddress } from "@/lib/format";
+import { useDraw, useDraws, useDrawSignature, usePool } from "@/lib/hooks";
+import { useSession } from "@/lib/session";
+import { PoolUnavailable } from "./PoolStats";
+import { VerifyPanel } from "./VerifyPanel";
+import { AddressLink, Card, Label, Skeleton, TxLink } from "./ui";
+
+export function DrawsList() {
+  const { data: pool, error: poolError } = usePool();
+  const { data: draws, error } = useDraws(pool?.round);
+  const { session } = useSession();
+
+  if (pool === null || (poolError && !pool)) return <PoolUnavailable error={poolError} />;
+
+  return (
+    <Card flush>
+      {!draws && !error && (
+        <div className="space-y-3 p-5">
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </div>
+      )}
+      {error && !draws && <p className="p-5 text-sm text-muted">We couldn&apos;t load past draws right now.</p>}
+      {draws && draws.length === 0 && <p className="p-5 text-muted">No draws yet. The first one is coming up soon.</p>}
+      {draws && draws.length > 0 && (
+        <ul className="divide-y divide-line">
+          {draws.map((d) => (
+            <li key={d.round}>
+              <Link href={`/draws/${d.round}`} className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-paper sm:px-6">
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    Draw #{d.round}
+                    {session?.address === d.winner && <span className="ml-2 rounded-full bg-gold-soft px-2 py-0.5 text-xs text-gold">You won</span>}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {formatDate(d.drawnAt)} · won by {shortAddress(d.winner)} · {d.savers.length} savers
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="num text-lg font-semibold text-gold">{formatUsd(d.prize)}</p>
+                  <p className="text-xs font-semibold text-brand">Verify →</p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export function DrawDetail({ round }: { round: number }) {
+  const { data: draw, error, isLoading } = useDraw(round);
+  const { data: signature } = useDrawSignature(round);
+
+  if (isLoading) {
+    return (
+      <Card>
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="mt-4 h-14 w-56" />
+      </Card>
+    );
+  }
+  if (error && !draw) return <PoolUnavailable error={error} />;
+  if (!draw) {
+    return (
+      <Card>
+        <p className="font-semibold">Draw #{round} hasn&apos;t happened yet.</p>
+        <Link href="/draws" className="mt-2 inline-block font-semibold text-brand hover:underline">
+          See all past draws
+        </Link>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="bg-gold-soft">
+        <Label>Draw #{draw.round} · {formatDate(draw.drawnAt)}</Label>
+        <p className="num mt-1 text-5xl font-semibold text-gold">{formatUsd(draw.prize)}</p>
+        <p className="mt-2 text-sm text-gold/90">
+          added to the savings of {shortAddress(draw.winner, 6)}, chosen from {draw.savers.length} savers holding{" "}
+          {formatUsd(draw.snapshotTotal, { cents: false })} in total.
+        </p>
+        <div className="mt-4 text-sm">
+          <TxLink signature={signature}>View the draw transaction on Solana Explorer</TxLink>
+        </div>
+      </Card>
+      <VerifyPanel draw={draw} />
+      <details className="rounded-3xl border border-line bg-card px-5 py-4 text-sm sm:px-6">
+        <summary className="cursor-pointer font-semibold text-muted">On-chain record</summary>
+        <dl className="mt-3 space-y-2">
+          <div>
+            <dt className="text-xs text-muted">Draw record account</dt>
+            <dd>
+              <AddressLink address={draw.address} />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Winner</dt>
+            <dd>
+              <AddressLink address={draw.winner} />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted">Random value stored on chain</dt>
+            <dd className="break-all font-mono text-xs">{Array.from(draw.random, (b) => b.toString(16).padStart(2, "0")).join("")}</dd>
+          </div>
+        </dl>
+      </details>
+    </div>
+  );
+}
