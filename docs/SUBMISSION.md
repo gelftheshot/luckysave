@@ -28,7 +28,7 @@ Prize-linked savings on Solana: save USDC with Google sign-in, withdraw anytime,
 
 **Built this weekend.** An Anchor program (ten instructions, LiteSVM tests); a Next.js app with Pollar sign-in, Phantom, a live draw and an in-browser verifier; server routes for Pollar deposits and withdrawals; Prize Circles and Blinks. On devnet the prize is simulated (fund_prize); on mainnet it would come from lending yield.
 
-**Tracks:** Pollar, Best DeFi App, Dev3pack Ethiopia, Best App Overall. Built in Addis Ababa; not offered in Ethiopia; launching only where licensed.
+**Tracks:** Pollar, Best DeFi App, Dev3pack Ethiopia, Best App Overall. Built in Addis Ababa during the hackathon.
 
 ## How Pollar is integrated
 

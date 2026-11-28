@@ -27,7 +27,7 @@ Delete this comment when done.
 | **Savings pool** | [`{{POOL_ADDRESS}}`](https://explorer.solana.com/address/{{POOL_ADDRESS}}?cluster=devnet) |
 | **Tracks** | Pollar · Best DeFi App · Dev3pack Ethiopia · Best App Overall |
 
-> **Status:** a working devnet demo with test dollars. On devnet the prize is simulated with `fund_prize`; on mainnet it would come from lending yield. LuckySave is not offered in Ethiopia, and a mainnet launch depends on licensing in each market.
+> **Status:** a working devnet demo with test dollars. On devnet the prize is simulated with `fund_prize`; on mainnet it would come from lending yield. A mainnet launch depends on licensing in each market.
 
 ## The problem
 
@@ -390,7 +390,7 @@ All arithmetic is checked, and the release build keeps overflow checks on.
 - **In someone else's circle, Google savers trust its creator.** The creator chooses the relayer, can rotate it and can sweep unallocated money. A Google payment sits unallocated in the vault until `/api/credit` credits it. So LuckySave offers Google saving only in circles whose relayer is its own key, and credits payments immediately. Wallet savers are not affected.
 - **Capacity.** At most 64 savers per pool.
 - **Not audited.** Smart-contract risk and USDC issuer or depeg risk remain, and on mainnet so would lending-protocol risk. Prizes come only from yield, and deposits are never used for prizes, but no savings product is risk-free.
-- **Licensing.** In most places a prize draw that requires a deposit is regulated as a lottery unless a law exempts it. A mainnet launch depends on licensing in each market. LuckySave is not offered in Ethiopia: the National Bank of Ethiopia's July 2026 notice bars virtual-asset transactions, stablecoins included, unless the NBE expressly authorizes them ([summary](https://www.afriwise.com/blog/ethiopias-virtual-asset-ban-explained-what-the-nbes-july-2026-notice-actually-covers)).
+- **Licensing.** In most places a prize draw that requires a deposit is regulated as a lottery unless a law exempts it. A mainnet launch depends on licensing in each market. In Ethiopia, the National Bank of Ethiopia's July 2026 notice restricts virtual-asset transactions, stablecoins included, unless the NBE authorizes them ([summary](https://www.afriwise.com/blog/ethiopias-virtual-asset-ban-explained-what-the-nbes-july-2026-notice-actually-covers)), so a launch there would wait for regulatory approval. This devnet demo uses test tokens with no real value.
 
 ## Local setup and tests
 
