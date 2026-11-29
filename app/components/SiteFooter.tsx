@@ -41,8 +41,7 @@ export function SiteFooter() {
             Devnet demo: test dollars only
           </p>
           <p className="mt-3">
-            This prototype uses test tokens on Solana devnet, with no real value. Your deposit is never used for prizes. A
-            future real-money version would carry risks, including smart-contract risk.
+            This prototype uses test tokens on Solana devnet, with no real value. Your deposit is never used for prizes.
           </p>
         </div>
         <nav aria-label="Save & Win">
