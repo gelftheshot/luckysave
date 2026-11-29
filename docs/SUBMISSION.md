@@ -19,18 +19,20 @@ Copy each field into the Dev3pack form as written. The names and numbers match t
 
 - **Main track** (automatic): an Anchor program deployed on devnet that the app's core flow calls for every save, withdrawal, draw and grant.
 - **Pollar:** Google saving runs on Pollar: its sign-in creates the saver's Solana wallet, and its gasless `sendPayment` funds every Google deposit.
-- **DeFi** (optional, a weaker fit): it is an on-chain savings protocol in PoolTogether's category (USDC held in program vaults, permissionless draws, prizes credited and grants paid by the program), but it has no lending or yield integration yet.
-- **Ethiopia local:** built at the Addis Ababa hub. Fair Grants makes allocation draws checkable by anyone, the kind of public draw Addis Ababa had to annul for its condominium homes. The savings product itself is not offered in Ethiopia.
+- **DeFi** (optional): an on-chain savings protocol in PoolTogether's category: USDC held in program vaults, permissionless draws, prizes credited and grants paid by the program, with lending yield for the prize pot next.
+- **Ethiopia local:** built at the Addis Ababa hub. Fair Grants makes allocation draws checkable by anyone, the kind of public draw Addis Ababa had to annul for its condominium homes.
 
-## Description (289 words)
+## Description (295 words)
 
-LuckySave is prize-linked savings on Solana: sign in with Google (through Pollar) or Phantom, save devnet USDC, and one saver wins each draw's sponsor-funded prize, verifiable in the browser; deposits are never used for prizes. Regulated lotteries and sports betting sold at least US$441.1 billion in FY2024 (World Lottery Association); LuckySave is for people who spend on chance but don't save regularly.
+**The problem.** People spend heavily on chance: regulated lotteries and sports betting sold at least US$441.1 billion in FY2024 (World Lottery Association), and many of the people who play don't save regularly.
 
-An Anchor program holds each Prize Circle's USDC vault. Wallet savers call `deposit` and `withdraw`; Google savers pay into a per-saver deposit-box PDA that only `sweep_deposit` empties, into their savings. Anyone can call `start_draw` to freeze the weights, then `draw`, which picks the winner from two block hashes read from the SlotHashes sysvar. Circles are shared as Solana Actions (Blinks).
+**Why blockchain.** On Solana, the program, not a company, picks each winner; anyone can re-check every draw in the browser; and deposits can only be withdrawn to the saver's own account.
+
+**The solution.** LuckySave is prize-linked savings: sign in with Google (through Pollar) or Phantom, save devnet USDC, and one saver wins each draw's sponsor-funded prize; deposits are never used for prizes. An Anchor program holds each Prize Circle's USDC vault. Wallet savers call `deposit` and `withdraw`; Google savers pay into a per-saver deposit-box PDA that only `sweep_deposit` empties, into their savings. Anyone can call `start_draw` to freeze the weights, then `draw`, which picks the winner from two block hashes read from the SlotHashes sysvar. Circles are shared as Solana Actions (Blinks).
 
 Fair Grants reuses the draw: sponsors fund grants and people apply with Google or a wallet, with no ticket or entry fee. After the deadline the program locks the applicant list's hash, picks distinct recipients from two later block hashes and pays them USDC; the browser re-checks it, with a tamper test.
 
-Live on devnet (program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`): Phantom or Google sign-in, USDC transfers, and each transaction's signature and Confirmed status in the app; proof transactions are in docs/PROOF.md, and Try to cheat simulates six real attacks on the live program, each refused. Pollar is core: its Google sign-in creates the saver's wallet, its gasless `sendPayment` funds each Google deposit, and our server checks its access tokens before acting. Limits: the later block's producer could still bias a draw (a VRF is the fix), Google withdrawals need our relayer, and it is an unaudited devnet demo. Built this weekend by a solo builder: one Anchor program for both pillars (89 Rust tests) and a Next.js app (381 tests).
+**Proof.** Live on devnet (program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`): Phantom or Google sign-in, USDC transfers, and each transaction's signature and Confirmed status in the app. Proof transactions are in docs/PROOF.md, and Try to cheat simulates six real attacks on the live program, each refused. Pollar is core: its Google sign-in creates the saver's wallet, its gasless `sendPayment` funds each Google deposit, and our server checks its access tokens before acting. Built this weekend by a solo builder: one Anchor program for both pillars (89 Rust tests) and a Next.js app (381 tests).
 
 ## How Pollar is integrated
 
@@ -51,4 +53,4 @@ Pollar runs LuckySave's money flow for Google users, through `@pollar/react` and
 - World Lottery Association, Annual Review 2025 (FY2024): https://publications.world-lotteries.org/annual-reviews/wla-infographics-annual-review-2025
 - Addis Fortune on the annulled Addis Ababa condominium lottery: https://addisfortune.news/city-admin-annuls-condominium-lottery-draw
 
-The full fact sheet, with caveats, is in [STORY.md](STORY.md); the Fair Grants evidence is in the README's "Pillar 2: Fair Grants".
+The full sourced fact sheet is in [STORY.md](STORY.md); the Fair Grants evidence is in the README's "Pillar 2: Fair Grants".

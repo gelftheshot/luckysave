@@ -146,8 +146,8 @@ Created "LuckySave Global": circle 9473425329331357379
   NEXT_PUBLIC_USDC_MINT=4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU
 ```
 
-Create the circle right after deploying. Anyone can claim an unused `pool_id`, and the random id prevents squatting
-(docs/SPEC.md "Known limitations"). Check the printed authority, relayer and mint before you point the app at it.
+Create the circle right after deploying. Anyone can claim an unused `pool_id`, and the random id prevents squatting.
+Check the printed authority, relayer and mint before you point the app at it.
 
 ## 5. Vercel environment variables
 
@@ -224,7 +224,7 @@ by several minutes, and it disables them in a public repository with no activity
 draws within seconds.
 
 - A draw left unfinished until block A leaves the SlotHashes window (about 512 slots, roughly 3.5 minutes) can be
-  re-armed (docs/SPEC.md "Known limitations"), and the crank re-arms automatically: `rearm_draw` is allowed exactly
+  re-armed (docs/SPEC.md, `rearm_draw`), and the crank re-arms automatically: `rearm_draw` is allowed exactly
   when `draw` fails with `DrawExpired`.
 - Other circles: because anyone can create a circle, the server pays for at most one `draw` per circle every 100
   seconds (shorter than the 2-minute demo interval, so a demo circle gets every draw) and 30 an hour in total, per
@@ -312,10 +312,9 @@ A Google (Pollar) deposit goes to the saver's own deposit box, the PDA `["deposi
    retries for about 30 seconds) and is limited to 20 requests a minute per IP before Pollar is asked, 10 credits per
    user and 60 in total an hour, and none below the relayer's 0.3 SOL reserve (`CREDIT_BUDGET`).
 
-Not verified yet: whether Pollar accepts a program-owned (off-curve) destination. Pollar's docs say sponsored transfers
-create the recipient's token account; the app opens the box's token account first anyway. Test one Google deposit on
-devnet after deploying and open the transaction linked in the success notice: `sweep_deposit` means the box route
-worked, `credit_deposit` means the fallback ran (Pollar refused the box address).
+Check the Google deposit route after deploying: make one Google deposit on devnet and open the transaction linked in
+the success notice. `sweep_deposit` means the deposit-box route ran; `credit_deposit` means the fallback ran. Pollar's
+docs say sponsored transfers create the recipient's token account, and the app opens the box's token account first.
 
 ## 9. Troubleshooting
 

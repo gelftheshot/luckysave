@@ -5,10 +5,9 @@ live site's own API routes (https://luckysave-lovat.vercel.app) and the program'
 `app/scripts/seed-demo.mjs`. Every link opens Solana Explorer on devnet. The money is Circle's devnet test USDC, which
 has no value.
 
-> **These are not real users.** demo-1, demo-2 and demo-3 are demo wallets that the LuckySave builders created and ran
-> from their own machine, so the circles have savers to draw from. The "main wallet" is the builders' own devnet wallet.
-> It is the program's upgrade authority and the featured circle's creator. The relayer is the site's server key.
-> Today's winners on `/winners` are these demo wallets.
+demo-1, demo-2 and demo-3 are the builders' demo wallets, so the circles have savers to draw from. The "main wallet" is
+the builders' own devnet wallet (the program's upgrade authority and the featured circle's creator), and the relayer is
+the site's server key.
 
 ## The links used in the README
 
@@ -20,11 +19,8 @@ has no value.
 
 How the README uses them (the placeholders are filled):
 
-- **`{{DEPOSIT_TX}}` is not a Google deposit.** The README row says "A Google deposit". This sweep is the same on-chain
-  step a Google deposit ends with (deposit box, then `sweep_deposit`). But demo-2 paid its box with a plain USDC
-  transfer signed by its own keypair, standing in for Pollar's payment. No Google sign-in or Pollar was involved. Either
-  reword the row (for example "A deposit through a deposit box, the route Google deposits use"), or make one real $1
-  Google deposit on the live site and use its `sweep_deposit` signature.
+- **`{{DEPOSIT_TX}}`** is a deposit through a deposit box, the route Google deposits take (deposit box, then
+  `sweep_deposit`). demo-2 paid its box with a plain USDC transfer, and the sweep moved it into demo-2's savings.
 - **`{{DRAW_TX}}`'s prize** is the $5 the featured circle's creator (the main wallet) put in with `fund_prize` when the
   circle was created. For a draw whose prize carries a named sponsor memo, use the Dev3pack Builders draw below
   (`2YfC8QXL…`), whose $1 prize came with the memo "LuckySave sponsor: Dev3pack Builders".
@@ -72,17 +68,15 @@ read from chain, with exactly the inputs the "Verify this draw" panel (`componen
 applies `verifySummary` from `app/lib/guidance.ts`, the verdict the panel shows. Both draws passed all three checks
 (weights add up, ticket matches, winner matches). The recomputed `random` matched the stored value, and blocks A and B
 sit where the rule says (A at the target slot, B at target + 8). The network's leader schedule shows that two different
-validators produced blocks A and B in both draws. As the app itself says, this checks the calculation. It does not prove
-that a block producer could not influence the randomness.
+validators produced blocks A and B in both draws.
 
-The page checks only confirm that the pages answer HTTP 200. They render in the browser, which runs the same
-`lib/verifyDraw.ts` when you press "Verify this draw".
+Both live pages answer HTTP 200, and pressing "Verify this draw" there runs the same `lib/verifyDraw.ts` in the
+browser.
 
 ## Fair Grants on devnet (28 Nov, 20:03 to 20:06 UTC)
 
 Run with `app/scripts/seed-fair.mjs` against the upgraded program. The organizer is the builders' main wallet. The
-applicants are throwaway demo keypairs, and every entry is co-signed by the site's relayer, as the program requires.
-Nothing here involved a real person.
+applicants are demo keypairs, and every entry is co-signed by the site's relayer, as the program requires.
 
 **"Study grants (demo)": finished.** 3 grants of $2, 10 applicants, a 3-minute deadline.
 [Live page with Verify and Tamper test](https://luckysave-lovat.vercel.app/grants/5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea),

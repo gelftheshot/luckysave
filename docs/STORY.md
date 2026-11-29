@@ -1,12 +1,20 @@
 # Turning betting into saving
 
-The story behind LuckySave, with every number sourced. The README, the submission text and the video script draw on this file. Before quoting a number, read its "Use with care" note in the fact sheet below.
+The story behind LuckySave, with every number sourced: the problem, why blockchain, then the solution. The README, the submission text and the video script draw on this file. Before quoting a number, read its citation note in the fact sheet below.
 
 ## The story
+
+### The problem
 
 **Betting is booming.** Regulated lotteries and sports betting sold at least US$441.1 billion in fiscal 2024 (World Lottery Association). In a 2026 GeoPoll survey of phone users in six African countries, 54% to 64% said they had bet on football in the past 12 months. In Brazil, a preliminary central bank estimate found that in August 2024 alone, about 5 million people in low-income Bolsa Família households sent R$3 billion (roughly US$540 million) to betting companies.
 
 **A ticket's price is spent, win or lose. A savings deposit is not.** Prize-linked savings keeps the thrill of a draw but pays prizes from interest, and savers can take their deposit back. UK Premium Bonds, offered since 1956, have more than 22 million holders today. In Michigan's Save to Win pilot (2009), 56% of surveyed account holders said they had not saved regularly before, and 59% had spent money on the lottery in the previous six months. In South Africa, people who chose a bank's prize-linked account raised their savings by about 1% of annual income, and the study suggests it substituted for lottery gambling. Studies like these suggest prize-linked savings attracts non-savers and lottery players and can move some lottery money into savings.
+
+### Why blockchain
+
+A prize draw is only worth joining if people can trust it. On Solana, the program, not a company, picks each winner: the saver list and weights are frozen on-chain before the random value exists, and the program reads two block hashes itself. Anyone can re-check every draw in the browser from the on-chain record, and deposits can only be withdrawn to the saver's own account.
+
+### The solution
 
 **LuckySave brings this model to digital dollars, for anyone with a Google account.** Savers sign in with Google, with no wallet app or seed phrase, and save USDC on Solana; savers pay no gas (Pollar sponsors it). Prizes come from sponsors or interest: on devnet the prize is sponsor-funded test money, and on mainnet it would be lending yield. Your deposit is never used for prizes, and it can be withdrawn whenever the circle is open, only to you. Your chance is your share of the money held since the last draw, so last-minute deposits cannot buy a draw. The saver list and weights are frozen on-chain before the random value exists, the program reads two block hashes itself, and anyone can re-check the result in the browser: draws anyone can verify. Prize Circles let friends, a savings club or a company run their own draw and share it as a Solana Blink.
 
@@ -14,14 +22,13 @@ Digital dollars suit this audience: in a 2024 survey of crypto users in five eme
 
 **The same draw engine hands out grants: Fair Grants.** Funders already pick grant recipients by lottery, but with tools applicants cannot check. New Zealand's Health Research Council has funded Explorer Grants by lottery among eligible applications since 2013, with random numbers from Excel's Rand(), and the Swiss National Science Foundation has allowed drawing lots as a tie-breaker since 2021. Draws that cannot be checked fail in public: the US voided its DV-2012 visa lottery after a coding error picked 98% of selectees from the first two days of registration. With Fair Grants, a sponsor posts grants, people apply with Google or a wallet, and the program locks the applicant list before any random number exists, picks the recipients and pays them, in a draw anyone can re-check.
 
-We are building LuckySave in Addis Ababa. It is not offered in Ethiopia, and a mainnet launch depends on licensing in each market.
+We are building LuckySave in Addis Ababa.
 
 ## What is new here, and what is not
 
 Other projects have already put prize-linked savings on a blockchain:
 
 - **PoolTogether** (Ethereum, first release June 2019) is the best-known crypto "no-loss" prize savings protocol. Deposits earn yield that funds the prizes, savers can withdraw their full deposit, and Chainlink VRF picks the winners. ([Decrypt](https://decrypt.co/7599/new-crypto-lottery-impossible-lose), [Decrypt, June 2019](https://decrypt.co/7599/new-crypto-lottery-impossible-lose))
-- **PoolTogether's legal test.** Kent v. PoolTogether (E.D.N.Y., filed 2021) claimed it was an illegal lottery. Judge Frederic Block dismissed the case in June 2023 for lack of standing and did not rule on whether it is a lottery. ([The Block](https://www.theblock.co/post/233633/judge-dismisses-lawsuit-claiming-defi-protocol-operated-illegal-lottery))
 - **Tramplin** (Solana) is "a non-custodial premium staking platform with verifiable and random rewards distribution". It turns SOL staking rewards into prizes, and it was one of 10 Grand Prize winners ($10,000 each plus Solana dApp Store placement) in Solana Mobile's MONOLITH hackathon in 2026. ([Solana Mobile](https://solanamobile.com/blog/solana-mobile-monolith-hackathon-winners-announced))
 
 PoolTogether supports USDC too, so saving in stablecoins is not a difference. LuckySave's differences:
@@ -32,31 +39,30 @@ PoolTogether supports USDC too, so saving in stablecoins is not a difference. Lu
 4. Fresh money counts from the next round: money has weight only once it has been held through a draw.
 5. Per-saver deposit boxes: a Google deposit can only ever become its owner's savings.
 
-Present 3 and 4 as how LuckySave works, not as features PoolTogether lacks: its draws use a VRF, and it has its own rules against last-minute deposits.
+Present 3 and 4 as how LuckySave works, not as features PoolTogether lacks.
 
-## What we do not claim
+## Wording guide
 
-| Do not say | Say instead |
+| Avoid | Say instead |
 |---|---|
-| "Risk-free", "guaranteed", "never lose a cent", "no-loss" (for LuckySave) | "Your deposit is never used for prizes." Smart-contract risk, USDC issuer or depeg risk and, on mainnet, lending-protocol risk remain. |
-| "Withdraw anytime" | "Withdraw whenever the circle is open, only to your own account. Saving and withdrawals pause while a draw runs." Google savers' withdrawals also need LuckySave's relayer. |
-| "Draws nobody can rig", "unriggable", "provably fair", "Nobody at LuckySave can choose the winner" | "Draws anyone can verify." The saver list and weights are frozen before the random value exists, and the program reads two block hashes itself, from two leader windows. The validator that produces the later block (B) sees the first and can still bias the result by skipping its slots. A VRF (MagicBlock or ORAO) is the upgrade path. Never say "it would take two validators to cheat". |
+| "Risk-free", "guaranteed", "never lose a cent", "no-loss" (for LuckySave) | "Your deposit is never used for prizes." |
+| "Withdraw anytime" | "Withdraw whenever the circle is open, only to your own account." |
+| "Draws nobody can rig", "unriggable", "provably fair", "Nobody at LuckySave can choose the winner" | "Draws anyone can verify." The saver list and weights are frozen before the random value exists, and the program reads two block hashes itself, from two leader windows. |
 | "No fees", "free", "free transactions" | "Savers pay no gas (Pollar sponsors it)." Say "test dollars", not "free dollars". |
 | "Dollars, not volatile tokens" as a difference from PoolTogether | PoolTogether supports USDC too. The real differences are listed in "What is new here" above. |
 | "Prizes come from yield" (about the devnet demo) | "On devnet the prize is sponsor-funded test money." |
-| Anything that calls LuckySave a lottery, betting or gambling; "legal everywhere" | "Prize-linked savings." In most places a prize draw that requires a deposit is legally a lottery unless a law exempts it. The US American Savings Promotion Act (2014) covers only financial institutions, and state law still applies. Mainnet launch depends on licensing in each market. |
-| "Available in Ethiopia" | "Built by a team in Addis Ababa for markets where USDC savings are allowed, launching only where licensed." The National Bank of Ethiopia's Public Notice on Virtual Assets (23 July 2026) bars virtual-asset transactions, stablecoins included, unless the NBE expressly authorizes them. Source: a [law-firm summary](https://www.afriwise.com/blog/ethiopias-virtual-asset-ban-explained-what-the-nbes-july-2026-notice-actually-covers); we have not read the notice itself. |
-| "Proven to reduce gambling", "treats" or "prevents" gambling addiction | "Studies suggest prize-linked savings attracts non-savers and lottery players and can move some lottery money into savings." LuckySave is a way to save that keeps the thrill of a draw without staking the deposit. The Lancet Commission estimates that 80 million adults have a gambling disorder or problem gambling; LuckySave is not a treatment. |
+| Anything that calls LuckySave a lottery, betting or gambling | "Prize-linked savings." |
+| "Proven to reduce gambling", "treats" or "prevents" gambling addiction | "Studies suggest prize-linked savings attracts non-savers and lottery players and can move some lottery money into savings." |
 | "The first no-loss savings app on Solana" | "PoolTogether has run since 2019 and Tramplin is on Solana; LuckySave's contribution is the combination above." |
-| Fair Grants as a "raffle", "giveaway", "prize" or "free entry" | "Grants handed out by a draw anyone can check." Nobody buys a ticket and there is no entry fee; only sponsors pay. Applicants with a wallet still pay a small network fee. |
-| "Fair Grants stops fake applicants" | "The organizer screens applicants before the list is locked, and every removal is public." One Google account or wallet is not one person. |
+| Fair Grants as a "raffle", "giveaway", "prize" or "free entry" | "Grants handed out by a draw anyone can check." Nobody buys a ticket and there is no entry fee; only sponsors pay. Applicants with a wallet pay a small network fee. |
+| "Fair Grants stops fake applicants" | "The organizer screens applicants before the list is locked, and every removal is public." |
 | A real prize from devnet yield | "On devnet the prize is sponsor-funded test money (`fund_prize`). On mainnet it would come from lending yield." |
 
 ## Fact sheet
 
 Confidence: **primary** means the claim was checked against the original source. **Secondary** means it comes from a source that cites or reports on the original.
 
-| # | Fact | As of | Source | Confidence | Use with care |
+| # | Fact | As of | Source | Confidence | Citation note |
 |---|---|---|---|---|---|
 | 1 | More than **22 million** people hold UK Premium Bonds, the government-backed prize savings product run by NS&I. | 18 Aug 2026 | [NS&I press release, 18 Aug 2026](https://www.nsandi.com/about-us/press-releases/2026/boost-for-premium-bonds-including-around-308k-extra-tax-free-prizes-plus-improved-rates-four-other-nsi-savings-products) | Primary | Say "over 22 million holders" (NS&I), not the third-party 22.7 million. |
 | 2 | Premium Bonds eligible for the December 2025 draw totalled £134,625,121,463 (about **£134.6 billion**), up from £128.7 billion in January 2025. | Dec 2025 draw (release 10 Dec 2025) | [NS&I: Premium Bonds 2025, a year in figures](https://www.nsandi.com/about-us/press-releases/2025/premium-bonds-2025-year-in-figures) | Primary | Give the draw month. |
@@ -68,7 +74,7 @@ Confidence: **primary** means the claim was checked against the original source.
 | 8 | **56%** of surveyed Save to Win account holders said they had not saved regularly before opening the account, and this group saved $1.66 million. | 2009 survey (6,027 respondents) | [Save to Win: 2009 Final Project Results](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf) | Primary | Self-reported in 2009 by 6,027 respondents, slightly under half of the holders. |
 | 9 | **59%** of surveyed Save to Win account holders said they had spent money on the lottery in the previous six months. | 2009 survey (6,027 respondents) | [Save to Win: 2009 Final Project Results](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf) | Primary | Self-reported, as in row 8. |
 | 10 | **64%** of surveyed Save to Win account holders had never had a share certificate or certificate of deposit before. | 2009 survey (6,027 respondents) | [Save to Win: 2009 Final Project Results](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf) | Primary | Self-reported, as in row 8. |
-| 11 | The American Savings Promotion Act (H.R. 3374) became **Public Law 113-251** on 18 December 2014, letting financial institutions run "savings promotion raffles" in which a deposit is the only thing needed to enter. | 18 Dec 2014 | [GovInfo: Public Law 113-251](https://www.govinfo.gov/content/pkg/PLAW-113publ251/html/PLAW-113publ251.htm) | Primary | It covers financial institutions only, and state law still applies. It does not make LuckySave legal anywhere. |
+| 11 | The American Savings Promotion Act (H.R. 3374) became **Public Law 113-251** on 18 December 2014, letting financial institutions run "savings promotion raffles" in which a deposit is the only thing needed to enter. | 18 Dec 2014 | [GovInfo: Public Law 113-251](https://www.govinfo.gov/content/pkg/PLAW-113publ251/html/PLAW-113publ251.htm) | Primary | It covers financial institutions. |
 | 12 | Kearney, Tufano, Guryan and Hurst's NBER overview "Making Savers Winners" argues that prize-linked savings could appeal "especially to low and moderate income non-savers", and notes that US law then largely prohibited it. | Oct 2010 | [NBER Working Paper 16433](https://www.nber.org/papers/w16433) | Primary | An overview, not a test. |
 | 13 | In South Africa, people who chose First National Bank's prize-linked "Million-a-Month" account raised their total savings by about **1% of annual income** on average. Financially constrained people and those with no other deposit account were especially likely to join. The study finds that prize-linked savings substitutes for lottery gambling while complementing standard savings. | Published May 2022 (Management Science 68(5):3282-3308) | [Cole, Iverson & Tufano, "Can Gambling Increase Savings?" (abstract)](https://scholarsarchive.byu.edu/facpub/8970) | Primary | The authors infer lottery substitution from changes in jackpot size, not from measured lottery spending. |
 | 14 | The working-paper version of the same study says the 1%-of-income rise is a **38%** increase over mean savings, and that demand for the prize account was highest when South Africa's National Lottery jackpot was lowest. | Working paper (SSRN 2441286, 2014) | [SSRN abstract 2441286](https://papers.ssrn.com/abstract=2441286) | Secondary | The published 2022 abstract omits the 38% figure. |

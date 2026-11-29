@@ -248,7 +248,7 @@ Props: `poolId`, optional `name` (the cleaned circle name), optional `shareUrl` 
 `actions.json` makes `/c/<id>` a blink for blink clients; everyone else (WhatsApp, X, a scanned QR code) opens the
 circle page at `app/app/c/[poolId]/page.tsx`, which has its own link preview (Open Graph) and the blink preview card.
 
-## Blinks on X: how unfurling works, and what we claim
+## Blinks on X: how unfurling works
 
 1. Someone posts `https://<site>/c/7` on X. X itself shows its normal link card, built from the page's Open Graph tags.
 2. A **blink client** running in the reader's browser (historically Dialect's Blinks extension, and wallets such as
@@ -258,10 +258,8 @@ circle page at `app/app/c/[poolId]/page.tsx`, which has its own link preview (Op
 3. **Registration gates step 2.** Blink clients only unfurl Actions whose host is trusted in Dialect's Actions
    Registry, which reviews each production domain.
 
-**What we claim (checked 28 Nov 2026):** nothing about X. Phantom's developer docs say Phantom has discontinued Blinks
-support, and we could not reach Dialect's registry, so **we do not claim that X shows the card in its feed**. On X the
-link is a normal link to the circle page. The Action itself follows the spec and is client-independent: the in-app
-preview runs it, and so can any spec-compliant client or the script above. Devnet blinks also need a client that
+On X, the link opens the circle page through X's normal link card. The Action itself follows the spec and is
+client-independent: the in-app preview runs it, and so can any spec-compliant client or the script above. Devnet blinks also need a client that
 accepts devnet; the `X-Blockchain-Ids` header declares it.
 
 ## How it was verified

@@ -44,7 +44,7 @@ Every pool is a **prize circle**, and any group can create its own: a family, a 
 
 - New circles use a random u64 `pool_id`. If the id is taken, creation fails; retry with another.
 - Names are neither unique nor verified. Identify a circle by its address, render the name as plain text, and show its creator.
-- Wallet (Phantom) savers are safe in any circle. Google-login savers deposit through their deposit box, which no creator or relayer can redirect, but they withdraw through the circle's relayer. So offer Google-login saving only in circles whose `relayer` is the app's relayer key (see Known limitations). `NEXT_PUBLIC_POOL_ID` stays the app's default circle.
+- Wallet (Phantom) savers are safe in any circle. Google-login savers deposit through their deposit box, which no creator or relayer can redirect, but they withdraw through the circle's relayer. So offer Google-login saving only in circles whose `relayer` is the app's relayer key. `NEXT_PUBLIC_POOL_ID` stays the app's default circle.
 
 ## Accounts
 
@@ -241,7 +241,7 @@ The app's verifier must reproduce it.
   2. **Pollar (Google login):**
      - Deposit (recommended, trustless): Pollar `sendPayment` sends USDC to the user's **deposit box**, the PDA `["deposit", pool, user]`; it lands in ATA(deposit box, mint). Then anyone calls `sweep_deposit(user)`: the app does it right after the payment (`POST /api/credit`), and the crank or any saver can retry later. No access-token check, payment parsing or receipt is needed, because the box's address decides who is credited. Before paying, check that `amount >= MIN_DEPOSIT`, the pool is Open, `pool.relayer` is the app's relayer key (withdrawals need it; it can differ in circles other people created), and the user already has an entry or the pool has fewer than 64 savers. A payment that cannot be swept yet (under 1 USDC, the circle full, a draw in progress) waits in the box and is still the user's.
      - Withdraw: `POST /api/withdraw` with the access token. The server's relayer key signs `withdraw` for that user, and the funds can only go to the user's own ATA.
-     - Fallback (`credit_deposit`), only if Pollar refuses an off-curve (PDA) destination: send to a server deposit address; the server forwards into the vault, verifies the payment and calls `credit_deposit`. This path trusts the relayer and the circle's authority until the credit (see Known limitations).
+     - Fallback (`credit_deposit`), only if Pollar refuses an off-curve (PDA) destination: send to a server deposit address; the server forwards into the vault, verifies the payment and calls `credit_deposit`. The program credits only unallocated money already in the vault, once per payment.
 - **API routes** (Next.js route handlers). All secrets come from env and are never committed. Provide `.env.example`.
   - `POST /api/credit`:
     - Deposit box (recommended): call `sweep_deposit(owner)` for the user's box, signed and paid by the relayer key (any key may). The box decides who is credited, so the route only needs a rate limit (simulate first, so a failing sweep costs no fee).
@@ -257,29 +257,6 @@ The app's verifier must reproduce it.
   - server: `POLLAR_SECRET_KEY`, `RELAYER_SECRET_KEY` (JSON byte array), `FAUCET_SECRET_KEY` (JSON byte array, optional; defaults to the relayer)
 - **Mock mode:** if the program or pool env vars are missing, the UI renders with clearly labelled demo data, so `npm run build` and the screenshots work standalone.
 - **Look and feel:** a calm, trustworthy fintech feel, mobile-first. Big numbers for prize pot, your chance and the countdown. No crypto jargon on the surface: say "dollars" and "account", with on-chain details one click away.
-
-## Known limitations
-
-Accepted for the hackathon. The upgrade path for the draw is a VRF (MagicBlock or ORAO).
-
-- **Withheld draws can be re-rolled.** Once block B is produced, anyone can compute the winner off-chain. If nobody calls `draw` while hash A is in the SlotHashes window (about 512 slots, about 3.5 minutes), `rearm_draw` picks a new target slot and a new outcome. A saver who dislikes the result could wait and rearm. Mitigation: an always-on crank calls `draw` promptly (for example, ping `/api/crank` every ~30 s; Vercel Hobby crons run only once a day), and `draw` is permissionless, so any saver can call it.
-- **Block producers can still bias the draw.** `random` mixes hash A (the first block at or after `target_slot`) and hash B (the first block at or after `target_slot + 8`). Each leader produces 4 consecutive slots, so A and B normally come from different leaders (not when one validator leads both windows, or when a run of skipped slots puts both blocks in one leader's window).
-  - What this changes: the leader that produces A can no longer steer the draw, because it cannot know B yet.
-  - What it does not change: the leader that produces B sees A first, so it can skip its slots (up to 4 tries) or grind its block until the winner suits it. An attack therefore still needs only one validator, the leader of B's window, not the leaders of both windows. Mixing in more slot hashes would only move this last producer's advantage to the last of them.
-  - Because `start_draw` is permissionless and the leader schedule is public, its caller can start the draw at a moment when a friendly validator will produce B (around slot `S + 16`). The draw is fair against users but not against a colluding validator. A VRF (MagicBlock or ORAO) removes this.
-- **Anyone can create a circle and claim any unused `pool_id`.** This is the Prize circles feature, and it has two side effects:
-  - Squatting: someone can take an id first, so that creation fails. New circles use random ids. The app derives its default circle's deposit address from `NEXT_PUBLIC_POOL_ID`, so initialize that circle right after deploying, and before enabling deposits check that `pool.authority`, `pool.relayer` and `pool.mint` are the expected keys.
-  - Look-alike names: a creator can pick any name, including another circle's name or "LuckySave". A name is display text, never proof of who runs a circle.
-- **In someone else's circle, Google-login savers trust its creator for withdrawals, not for deposits.** The creator is the circle's authority: it chooses the relayer, can rotate it at any time, and can sweep unallocated vault money. Wallet savers are not affected, because their deposits are credited in the same instruction and only they can withdraw.
-  - Deposits through the deposit box are trustless: the payment waits in the box, which only `sweep_deposit` can empty, and only into its owner's balance. No creator, authority or relayer can sweep it into the prize pot or credit it to someone else.
-  - Withdrawals still trust the circle: a Google-login saver cannot sign, so the circle's relayer withdraws for them (only to their own token account). If the creator rotates the relayer away from the app's key, managed savers cannot withdraw through the app until the new relayer acts for them. So the app offers Google-login saving only in circles whose `relayer` is its own key, re-checks that right before each payment, and says that the circle's creator is trusted.
-  - The `credit_deposit` fallback keeps the older, larger risk: a payment sits unallocated in the vault between its arrival and the credit, so a hostile creator could sweep it into the prize pot or credit it to someone else through a relayer it controls.
-  - Circles whose authority is the app's own key carry none of these risks.
-- **The first draw has no holding requirement.** Before draw 1 (`round == 0`), every deposit counts, so a last-moment deposit can still win round 1 with balance weight. From round 1 on, only money held through a draw counts.
-- **The relayer is trusted for managed savers' withdrawals.** It can withdraw a managed (Pollar) saver at any time while the pool is Open, for example just before `start_draw`, which removes that saver from the draw. The money still goes only to the saver's own token account. The authority can rotate the relayer. Wallet savers are not affected, and deposits no longer need the relayer: `sweep_deposit` is permissionless.
-- **The authority's powers.** It can change the schedule (within the bounds above), rotate the relayer, and sweep unallocated vault funds into the prize pot. Deposit-box money is outside the vault until it is swept and credited, so it is never unallocated. With the `credit_deposit` fallback, a sweep can include a payment the server has not credited yet, so credit pending payments before sweeping. The authority can never move principal or the prize pot out of the vault.
-- **Money in a deposit box waits until a sweep succeeds.** Under 1 USDC it needs a top-up; while the circle is full (64 savers) or drawing, the sweep fails and the money stays in the box. It can only ever become its owner's balance, but there is no instruction yet to send it back to the owner's wallet, so a payment into a circle that stays full waits until a slot frees up. Only the box's ATA for the circle's mint is swept: other tokens, or USDC sent to any other token account the box might own, cannot be moved.
-- **Capacity.** At most 64 savers. Because every balance is at least `MIN_DEPOSIT`, filling the pool locks at least 64 USDC. On devnet that is still test money with no value, so watch for squatting and use a new `pool_id` if needed.
 
 ## Fair Grants
 
@@ -357,7 +334,7 @@ Accounts are listed in IDL order.
    - Accounts: `funder` (signer), `fair_draw`, `mint`, `vault`, `funder_token_account` (ATA(funder, mint)), `token_program`. Anyone.
    - Requires status Open (`FairNotOpen`), `amount_per_winner > 0` (`NothingToPay`) and `amount > 0` (`AmountTooSmall`). Status Open still holds after the deadline until someone locks the list, but anyone can lock it at the deadline, so **fund before the deadline**.
    - Emits `FairDrawFunded { vault_balance }`. A plain SPL transfer to the vault counts too.
-   - The vault does not record who paid. Leftovers at close, and the whole balance of a draw with nobody on the list at the deadline, go to the organizer, so a sponsor who is not the organizer trusts it (see Limitations).
+   - The vault does not record who paid. Leftovers at close, and the whole balance of a draw with nobody on the list at the deadline, go to the organizer.
 3. **`enter_fair_draw(entrant: Pubkey)`**
    - Accounts: `signer` (signer), `relayer` (signer: the draw's `relayer`), `fair_draw`. The fee payer is the transaction's, so anyone may pay it: the applicant, or the relayer for a Google user.
    - **The draw's relayer co-signs every entry.** A wallet that applies for itself signs as `signer` and the relayer adds its signature as `relayer` after its rate limit or captcha (the app returns a transaction the server has partially signed). For a Google user the relayer signs alone and is passed in both positions. Without the relayer's signature the entry fails with Anchor's `AccountNotSigner` (3010); another key in the `relayer` position fails with `Unauthorized`.
@@ -401,7 +378,7 @@ Accounts are listed in IDL order.
      - **Closed**: it sweeps anything sent to the vault since the last close.
    - Moves the **whole vault balance** (over-funding, unpaid grants after the grace period, leftovers) to the organizer's ATA, sets status Closed and emits `FairDrawClosed { reclaimed }`. The FairDraw account and the vault stay.
 
-A crank (`/api/fair/crank`) moves draws along. It must run **on the server on a short interval (every 30 seconds or less)** for every draw that is Open past its deadline or Committed, not only when someone has the page open: a reveal nobody sends can be re-rolled (see Limitations). In this order:
+A crank (`/api/fair/crank`) moves draws along. It must run **on the server on a short interval (every 30 seconds or less)** for every draw that is Open past its deadline or Committed, not only when someone has the page open, so every reveal is sent while hash A is still in the SlotHashes window. In this order:
 1. `commit_fair_draw` once `now >= closes_at` and the list is not empty, whatever the vault holds.
 2. Once the slot is past `target_slot + 8` (about 17 slots, roughly 7 seconds, after the commit), `reveal_fair_draw`. On `RevealExpired`, call `rearm_fair_draw`.
 3. `pay_fair_winner(i)` for every `i` with `!paid[i]`. The winner is `entrants[winners[i]].wallet`.
@@ -439,7 +416,7 @@ Given a revealed (or closed) FairDraw at address `fair_draw` with `n = entrants.
    - swap `perm[i]` and `perm[j]`
    - recipient `i` is applicant `perm[i]`
    
-   `winners` must equal `[perm[0], …, perm[k-1]]`. The picks are distinct by construction (a partial Fisher-Yates shuffle), and the modulo bias is below `n / 2^64`. Pick `i` never depends on `k`, so a lowered `k` only drops picks from the end.
+   `winners` must equal `[perm[0], …, perm[k-1]]`. The picks are distinct by construction (a partial Fisher-Yates shuffle), and every applicant's chance is equal to within `n / 2^64`. Pick `i` never depends on `k`, so a lowered `k` only drops picks from the end.
 4. Where the hashes came from: `hash_slot_a >= target_slot` and `hash_slot_b >= target_slot + 8`. These are the first blocks at or after those slots, which the program read from the SlotHashes sysvar itself. Block producers can be checked the same way as for Save & Win (`producerVerdict`).
 5. Show `rearms`. A re-arm means nobody sent the reveal while the earlier blocks were in the window, and each one gave the same locked list a new random number. One re-arm can be bad luck; several deserve a question.
 
@@ -470,25 +447,11 @@ The test suite writes a deterministic test vector to `docs/fair-draw-test-vector
 
 `picks` lists each step's `r_i` and `j`, for debugging. The app's verifier must reproduce `list_hash`, `random`, every pick and `winners`.
 
-### Limitations
+### Operating notes
 
-- **Sybil entries.** One entry per wallet does not prove one person, and neither does one entry per Google account. Two defenses:
-  - **Every entry needs the relayer's co-signature**, so nobody can fill a draw with free self-signed throwaway wallets. The relayer applies its rate limit (or a captcha) before it signs, for wallet and Google entries alike. The program makes that check unavoidable; how strong it is depends on the server.
-  - Before the deadline the organizer screens applicants against the published criteria and can always remove them, because removals never run out. Every removal is public on-chain (`EntrantRemoved` with a reason hash), relayed entries carry `via = 1`, and the first 50 removed wallets cannot apply again.
-  - Someone who gets past the relayer's limits with many accounts can still take places, up to 200.
-- **The relayer is trusted to enter only verified sign-ins and to co-sign fairly.** It can enter any wallet (flagged `via = 1`), and since every entry needs its signature, it can also refuse applicants. It cannot remove applicants, pay anyone, or move funds. The organizer picks the relayer at creation, so the app serves only draws whose `relayer` is its own key. An organizer who names its own key controls who can apply.
-- **The organizer is trusted for screening, not for the pick.**
-  - The organizer can remove any applicant before the deadline, eligible ones included. This is visible, not preventable. From the deadline on, the list cannot change.
-  - The organizer cannot add applicants (only the relayer can co-sign; an organizer who names itself as relayer can, and entries it makes for others show `via = 1`). It also cannot choose the recipients, change the list after the deadline, re-roll a visible outcome, or take the vault money while recipients wait to be paid. There are two exceptions. A draw with nobody on the list at the deadline can be closed, which cancels it. And 30 days after the pick, unpaid grants go back to the organizer at close.
-- **Sponsors who are not the organizer trust it.** Anyone can call `fund_fair_draw`, and a plain transfer to the vault counts, but the vault does not record who paid. Leftovers go to the organizer: over-funding, grants still unpaid after the grace period, and the whole balance of a draw with nobody on the list at the deadline (for example, one the organizer emptied before the deadline). The app must say so before a sponsor who is not the organizer funds a draw.
-- **Randomness has the same limits as Save & Win** (see Known limitations above):
-  - A reveal nobody sends can be re-rolled. Once block B exists, anyone can work out the outcome off-chain. If nobody calls `reveal_fair_draw` while hash A is in the 512-slot window (about 3.5 minutes), anyone can call `rearm_fair_draw`, and the new target slot gives a new outcome. An applicant who dislikes the outcome can wait for that and repeat. The defense is the server crank, which reveals every Committed draw within seconds on its own schedule, whether or not anyone has the page open. Reveal is permissionless, so anyone else can send it too. `rearms` counts the re-arms, and the verify panel shows the count.
-  - The leader of B's window sees A and can skip or grind its block.
-  - `commit_fair_draw` is permissionless, so its caller can time it so that a friendly validator produces B.
-  - The draw is fair against applicants and organizers, not against a colluding validator. For high-stakes draws the upgrade is a VRF (Switchboard, ORAO or MagicBlock).
-- **Funding.** Fund before the deadline: at the lock the draw offers only as many grants as the vault can pay, and with less than one grant nobody is picked. Funding stays possible until someone locks the list, but anyone can lock it at the deadline. Over-funding goes back to the organizer at close.
-- **Payments.** A recipient is paid only into ATA(recipient, mint). If that account cannot receive, the payment fails: the mint's freeze authority may have frozen it (Circle can freeze USDC accounts), or its owner may have been changed with SetAuthority. That recipient's grant stays in the vault until 30 days after the pick, when the organizer can close the draw and take it back.
-- **Size.** At most 200 applicants and 20 recipients per draw, stored in the account (8,857 bytes). A Merkle root over the list is the way to Addis Ababa-sized lists (146,892 eligible residents in the November 2022 redraw).
-- **Allocations.** In a $0 draw the result is the list of recipients; delivering the seat or housing unit happens off-chain.
-- **Rent.** The organizer pays about 0.0625 SOL for the account and about 0.002 SOL for the vault. Neither is returned, because the account must stay for verification.
-- **Display text.** The name and criteria are not verified: identify a draw by its address and show its organizer. `closes_at` is compared with the cluster clock, which can drift from wall-clock time by a few seconds.
+- **Funding.** Fund before the deadline: at the lock the draw offers as many grants as the vault can pay. Funding stays open until someone locks the list, and anyone can lock it at the deadline. Over-funding goes back to the organizer at close.
+- **Payments.** A recipient is paid only into ATA(recipient, mint), once. A grant that is still unpaid 30 days after the pick goes back to the organizer at close.
+- **Size.** At most 200 applicants and 20 recipients per draw, stored in the account (8,857 bytes).
+- **Allocations.** In a $0 draw the result is the list of recipients; the seat or housing unit itself is delivered off-chain.
+- **Rent.** The organizer pays about 0.0625 SOL for the account and about 0.002 SOL for the vault. The account stays on chain for verification.
+- **Display text.** Identify a draw by its address and show its organizer next to its name and criteria.

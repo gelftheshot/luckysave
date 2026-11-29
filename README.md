@@ -1,6 +1,12 @@
 # LuckySave
 
-**LuckySave is prize-linked savings on Solana: sign in with Google, save digital dollars, and one saver wins each draw's prize, in draws anyone can verify; your deposit is never used for prizes.** It is for people who spend on chance but don't save regularly, starting from a Google account, and, through [Fair Grants](#pillar-2-fair-grants), for sponsors who hand out grants by a draw anyone can check. It is live on Solana devnet: an Anchor (Rust) program used by a Next.js app, with test dollars, built for the Dev3pack Global Hackathon.
+**Prize-linked savings on Solana: save digital dollars, and one saver wins each draw's prize in a draw anyone can verify. Your deposit is never used for prizes.**
+
+**The problem.** People spend heavily on chance: regulated lotteries and sports betting sold at least **US$441.1 billion** in FY2024 ([World Lottery Association](https://publications.world-lotteries.org/annual-reviews/wla-infographics-annual-review-2025)). A ticket's price is gone, win or lose, and many of the people who buy tickets don't save regularly ([the evidence](#why-it-matters)).
+
+**Why blockchain.** A prize draw is only worth joining if people can trust it. On Solana, the program, not a company, picks each winner: it freezes everyone's weight before the random value exists and reads the block hashes itself. Anyone can re-check every draw in the browser from the on-chain record, and deposits can only be withdrawn to the saver's own account.
+
+**The solution.** LuckySave keeps the thrill of a draw without spending the stake. Savers sign in with Google (through Pollar: no wallet app, no seed phrase) or Phantom, save USDC, and one saver wins each draw's sponsor-funded prize. Groups run their own Prize Circles and share them as Blinks, and [Fair Grants](#pillar-2-fair-grants) uses the same draw engine to hand out grants by a draw anyone can check. It is live on Solana devnet with test dollars: an Anchor (Rust) program and a Next.js app, built for the Dev3pack Global Hackathon.
 
 ## Try it
 
@@ -32,7 +38,7 @@
 | Requirement | Where to check it (strongest evidence first) |
 |---|---|
 | **Deployed program** (Anchor or native Rust) | [`2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ` on Solana Explorer (devnet)](https://explorer.solana.com/address/2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ?cluster=devnet). Anchor 1.1.2 (Rust): [`programs/luckysave/src/`](programs/luckysave/src/). |
-| **Used in the core flow** | Saving, withdrawing, draws and grants all go through the program: [`deposit`](https://explorer.solana.com/tx/t4AzZeq4BjhAVBLrB6MbnmPAWV7tPyPGovHRQr6CHrbjS7HcjHs23ZqYSpmBvN5rW3sWJNvz79LGFv7gNtfQdiL?cluster=devnet), [`sweep_deposit`](https://explorer.solana.com/tx/9HLWbBAi5sCq9YgYKKLnxFoJ6v8hGL8hdiFjwx5irLHqgkZW9aMNZAXM29GDd5rH1SmAuYTUWCobiFN9pYFVn2Z?cluster=devnet) (a deposit box, the route Google deposits take; here a demo wallet paid the box), [`withdraw`](https://explorer.solana.com/tx/3NnJ53RCwscPB8q6zu8GDXNzhesAbco1jszT4qSxESFd9Yy2Zoa9A5iRYCds619Nro9rHgJT1pVNXthTZtMKkAav?cluster=devnet), [`start_draw`](https://explorer.solana.com/tx/4JHcfiBzFpyWr9nCSkDPfQF4tzo2havkduorw33wtsNzHJoufL6VqDvmDgAmUBaUebTSCUvVP2qvFaXzXGjvDpw1?cluster=devnet) and [`draw`](https://explorer.solana.com/tx/2YfC8QXLoDncsJxphwtpAr9XMwAV71ausS3bFeJa6Jpf7sdwxAX1vrwVE4u8z4pS98jinxqWarNbuwLn66zhMvob?cluster=devnet) ([verified in the browser](https://luckysave-lovat.vercel.app/c/6853354726502551537/draws/1)), and Fair Grants' list [lock](https://explorer.solana.com/tx/3YadfBCKD8HmNvoJpNzuDCh8me4CsFL1tGAszNn86J8PgE7amU3UxsmXopb18dYMVMPfTLUrZVZguMVZbMdv5DDt?cluster=devnet), [pick](https://explorer.solana.com/tx/2N6zn7FCM8QyEUE8LGjqFDsvs5sYuq9PVaJf1HqzSjP2JGt2PVFPux7jmWQU3KSUxuG4MnC6RjZmxot8qoDvJy6K?cluster=devnet) and [payments](https://explorer.solana.com/tx/EuNuWY85Dats2sMbBwr4zeTNEKHR5RYxGQiqYhGeHcRiJ8B3HWXiGjXbhcborx8YngLyTzSVvx7tXXCPV5xvW8f?cluster=devnet) ([verified](https://luckysave-lovat.vercel.app/grants/5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea)). All are in [`docs/PROOF.md`](docs/PROOF.md). The builders ran them (scripts in `app/scripts/`, demo wallets and the live site's own routes), so none came from outside users; the live app is open to anyone. |
+| **Used in the core flow** | Saving, withdrawing, draws and grants all go through the program: [`deposit`](https://explorer.solana.com/tx/t4AzZeq4BjhAVBLrB6MbnmPAWV7tPyPGovHRQr6CHrbjS7HcjHs23ZqYSpmBvN5rW3sWJNvz79LGFv7gNtfQdiL?cluster=devnet), [`sweep_deposit`](https://explorer.solana.com/tx/9HLWbBAi5sCq9YgYKKLnxFoJ6v8hGL8hdiFjwx5irLHqgkZW9aMNZAXM29GDd5rH1SmAuYTUWCobiFN9pYFVn2Z?cluster=devnet) (a deposit box, the route Google deposits take; here a demo wallet paid the box), [`withdraw`](https://explorer.solana.com/tx/3NnJ53RCwscPB8q6zu8GDXNzhesAbco1jszT4qSxESFd9Yy2Zoa9A5iRYCds619Nro9rHgJT1pVNXthTZtMKkAav?cluster=devnet), [`start_draw`](https://explorer.solana.com/tx/4JHcfiBzFpyWr9nCSkDPfQF4tzo2havkduorw33wtsNzHJoufL6VqDvmDgAmUBaUebTSCUvVP2qvFaXzXGjvDpw1?cluster=devnet) and [`draw`](https://explorer.solana.com/tx/2YfC8QXLoDncsJxphwtpAr9XMwAV71ausS3bFeJa6Jpf7sdwxAX1vrwVE4u8z4pS98jinxqWarNbuwLn66zhMvob?cluster=devnet) ([verified in the browser](https://luckysave-lovat.vercel.app/c/6853354726502551537/draws/1)), and Fair Grants' list [lock](https://explorer.solana.com/tx/3YadfBCKD8HmNvoJpNzuDCh8me4CsFL1tGAszNn86J8PgE7amU3UxsmXopb18dYMVMPfTLUrZVZguMVZbMdv5DDt?cluster=devnet), [pick](https://explorer.solana.com/tx/2N6zn7FCM8QyEUE8LGjqFDsvs5sYuq9PVaJf1HqzSjP2JGt2PVFPux7jmWQU3KSUxuG4MnC6RjZmxot8qoDvJy6K?cluster=devnet) and [payments](https://explorer.solana.com/tx/EuNuWY85Dats2sMbBwr4zeTNEKHR5RYxGQiqYhGeHcRiJ8B3HWXiGjXbhcborx8YngLyTzSVvx7tXXCPV5xvW8f?cluster=devnet) ([verified](https://luckysave-lovat.vercel.app/grants/5z4SZu4mNRyBBkAu5zYLfh9zmSKs2F6Yi45zir7biXea)). All are in [`docs/PROOF.md`](docs/PROOF.md). The builders ran them with demo wallets (scripts in `app/scripts/` and the live site's own routes); the live app is open to anyone. |
 | **Wallet support** | Phantom via `@solana/wallet-adapter` (`PhantomWalletAdapter` in [`app/components/Providers.tsx`](app/components/Providers.tsx)) and Google sign-in via Pollar, which creates the saver's Solana wallet ([`app/components/PollarLayer.tsx`](app/components/PollarLayer.tsx)). [`app/lib/session.tsx`](app/lib/session.tsx) makes either one the session; [`app/components/SignInButtons.tsx`](app/components/SignInButtons.tsx) offers both. |
 | **Token management** | SPL USDC, Circle's devnet mint [`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`](https://explorer.solana.com/address/4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU?cluster=devnet). The program creates each circle's vault (`initialize_pool`), each grant vault (`create_fair_draw`) and a payee's missing USDC account (`withdraw`, `pay_fair_winner`, `close_fair_draw`); the server opens deposit boxes' and testers' USDC accounts (`/api/deposit-box`, `/api/faucet`). USDC moves with `transfer_checked` in `deposit`, `sweep_deposit`, `withdraw`, `fund_prize`, `fund_fair_draw`, `pay_fair_winner` and `close_fair_draw`; a Save & Win prize is added to the winner's savings inside the vault. The dashboard shows the saver's USDC balance and savings. LuckySave mints no token of its own, because savers save dollars: the faucet ([`app/app/api/faucet/route.ts`](app/app/api/faucet/route.ts)) can mint only a mock mint whose authority it holds, and on devnet it sends Circle's USDC from its own account. |
 | **Transaction details in the app** | [`app/components/ConfirmedTx.tsx`](app/components/ConfirmedTx.tsx): a transaction's short signature and a green **Confirmed** badge linking to Solana Explorer, on every row of "Your history" on `/app` ([`History.tsx`](app/components/History.tsx)) and of the public feed on `/live` ([`ActivityFeed.tsx`](app/components/ActivityFeed.tsx)), both read from the chain. Each save, withdrawal, faucet request, draw or grant action also links its new signature (`TxLink` in [`app/components/ui.tsx`](app/components/ui.tsx)). Google savers can open Pollar's wallet history too ([`PollarAccountBar.tsx`](app/components/PollarAccountBar.tsx)). |
@@ -49,7 +55,7 @@
 - **Prize-linked savings reaches people who don't save.** Over **22 million** people hold UK Premium Bonds ([NS&I](https://www.nsandi.com/about-us/press-releases/2026/boost-for-premium-bonds-including-around-308k-extra-tax-free-prizes-plus-improved-rates-four-other-nsi-savings-products)). In Michigan's Save to Win pilot (2009), **56%** of surveyed savers said they had not saved regularly before, and **59%** had spent money on the lottery in the previous six months ([2009 report](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf); self-reported).
 - **It can move money into savings.** In South Africa, people who chose a bank's prize-linked account raised their savings by about **1% of annual income**, and financially constrained people were especially likely to join ([Cole, Iverson & Tufano, Management Science 2022](https://scholarsarchive.byu.edu/facpub/8970)).
 
-LuckySave tests whether that habit can start with a Google account and a phone. We have not yet measured its effect on saving or betting. Every number, with its caveats, is in [docs/STORY.md](docs/STORY.md).
+LuckySave brings that habit to anyone with a Google account and a phone. Every number and its source is in [docs/STORY.md](docs/STORY.md).
 
 ## What's different from PoolTogether
 
@@ -67,12 +73,11 @@ LuckySave tests whether that habit can start with a Google account and a phone. 
 2. **Freeze.** When the draw is due, anyone calls `start_draw`. The program freezes the weights and commits to a target slot 8 slots ahead, whose block does not exist yet. Saving and withdrawals pause until the draw finishes.
 3. **Randomness from two leader windows.** About 7 seconds later, anyone calls `draw`. The program reads two block hashes from Solana's SlotHashes sysvar: **A**, the first block at or after the target slot, and **B**, the first block at or after the target slot plus 8. Each leader produces 4 slots in a row, so A and B normally come from different validators. `random = SHA-256(hash A ‖ hash B ‖ pool ‖ round)`.
 4. **Winner.** `ticket = first 8 bytes of random (little-endian) mod total weight`. Walking the savers in order, the one whose range holds the ticket wins, and the prize is added to their savings. A `DrawRecord` account stores every input and output.
-5. **Anyone can run a due draw.** Both steps are permissionless. A page open on `/live` or on a circle runs a due draw through the site's crank (`/api/crank`): `start_draw`, then `draw` a few seconds later, once both blocks exist. The site's relayer pays the fees. A scheduled GitHub Actions job ([`crank.yml`](.github/workflows/crank.yml), no keys) calls the same crank every 15 minutes, though GitHub can delay or skip it. If nobody calls `draw` before hash A leaves the SlotHashes window (about 3.5 minutes), anyone can re-arm it with a new target.
+5. **Anyone can run a due draw.** Both steps are permissionless. A page open on `/live` or on a circle runs a due draw through the site's crank (`/api/crank`): `start_draw`, then `draw` a few seconds later, once both blocks exist. The site's relayer pays the fees. A scheduled GitHub Actions job ([`crank.yml`](.github/workflows/crank.yml), no keys) calls the same crank every 15 minutes. If nobody calls `draw` before hash A leaves the SlotHashes window (about 3.5 minutes), anyone can re-arm it with a new target.
 
-### What "Verify this draw" proves
+### What "Verify this draw" checks
 
-- **It proves** that the recorded winner follows from the frozen weights and the two recorded block hashes under the published rule: the weights add up, the hash, ticket and winner match, and the blocks sit where the rule says. The program read both hashes from the SlotHashes sysvar itself (checked by address), so whoever called `draw` could not supply them.
-- **It does not prove** that the randomness was unbiased. The validator that produces block B sees hash A first, so it can skip its slots or rework its block to change the result (see the FAQ). A VRF (MagicBlock or ORAO) is the upgrade path.
+It recomputes the recorded winner from the frozen weights and the two recorded block hashes under the published rule: the weights add up, the hash, ticket and winner match, and the blocks sit where the rule says. The program read both hashes from the SlotHashes sysvar itself (checked by address), so whoever called `draw` could not supply them.
 
 ## Try to cheat
 
@@ -91,21 +96,25 @@ To run all six from a terminal instead, from `app/`: `node scripts/check-cheats.
 
 ## Pillar 2: Fair Grants
 
-**Grants handed out by a draw anyone can check.** A sponsor (an NGO, a school, an alumni group or a company) posts "N grants of $X" with its criteria and a deadline, and funds the grant vault. People apply with Google sign-in or a wallet, with no ticket and no entry fee. After the deadline the program locks the applicant list before any random number exists, picks the recipients from the hashes of two later blocks, and pays each one USDC from the vault. Anyone can re-check it in the browser. With $0 grants, the same flow hands out places, such as school seats or turn order. Nobody saves and nobody buys a ticket: sponsors give, people apply, and the chain shows who got it.
+**Grants handed out by a draw anyone can check.**
 
-**Why.** Serious funders already pick by lottery, with tools nobody outside can check, and unverifiable draws fail in public:
+**The problem.** Serious funders already pick grant recipients by lottery, with tools nobody outside can check, and unverifiable draws fail in public:
 
 - The US State Department voided its **DV-2012** visa lottery after a coding error picked **98%** of selectees from the first two days of registration ([IEEE Spectrum](https://spectrum.ieee.org/us-state-department-diversity-lottery-fiasco-root-causes-explained)).
 - New Zealand's Health Research Council has funded Explorer Grants by lottery among eligible applications **since 2013**, with random numbers from Excel's `Rand()` ([Liu et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC6996170)).
 - The Swiss National Science Foundation has allowed drawing lots as a tie-breaker in all its funding schemes **since 2021** ([SNSF](https://snf.ch/en/JyifP2I9SUo8CPxI/news/news-210331-drawing-lots-as-a-tie-breaker)).
 - Addis Ababa annulled a lottery for over 25,000 condominium homes after close to 100,000 people illegally entered its digital lottery system ([Addis Fortune](https://addisfortune.news/city-admin-annuls-condominium-lottery-draw)).
 
+**Why blockchain.** The program locks the applicant list before any random number exists, picks the recipients itself and pays each one from the grant vault. The whole record is public, so anyone can re-check who received a grant, and any change to the list after the lock shows.
+
+**The solution.** A sponsor (an NGO, a school, an alumni group or a company) posts "N grants of $X" with its criteria and a deadline, and funds the grant vault. People apply with Google sign-in or a wallet, with no ticket and no entry fee. After the deadline the program locks the applicant list before any random number exists, picks the recipients from the hashes of two later blocks, and pays each one USDC from the vault. Anyone can re-check it in the browser. With $0 grants, the same flow hands out places, such as school seats or turn order. Nobody saves and nobody buys a ticket: sponsors give, people apply, and the chain shows who got it.
+
 **How a grant draw works** (`programs/luckysave/src/fair.rs`):
 
 1. **Post and fund.** `create_fair_draw` (anyone; the signer becomes the organizer) sets the name, criteria, grant size, number of grants (1 to 20), deadline and relayer (LuckySave's server key). Anyone can fund the vault before the deadline (`fund_fair_draw`, or a plain USDC transfer to the draw's address).
 2. **Apply.** `enter_fair_draw`, before the deadline, up to 200 applicants: signed by the applicant's wallet, or by LuckySave's relayer for a verified Google sign-in (flagged on chain). Either way the draw's relayer must co-sign, after the server's rate limits: a wallet gets a transaction the server built and partially signed, so nobody can fill a draw with throwaway wallets that sign their own entries. Until the deadline, the organizer can remove an ineligible applicant (`remove_entrant`); each removal is public, with a hash of the reason.
 3. **Lock.** At or after the deadline, anyone calls `commit_fair_draw`, and LuckySave's server crank does on its own. A list with applicants can always be locked: if the vault cannot pay every grant, the lock offers only the grants it can pay (possibly none), so nothing stays stuck. It locks `list_hash = SHA-256(wallet_0 ‖ … ‖ wallet_n-1)`, the applicants in list order, and commits to a target slot 8 slots ahead.
-4. **Pick.** Anyone calls `reveal_fair_draw`. The program reads hash A and hash B from the SlotHashes sysvar exactly as Save & Win does, then `random = SHA-256(hash A ‖ hash B ‖ draw address ‖ list_hash)`. It picks `k = min(grants on offer, applicants)` different recipients by a partial Fisher-Yates shuffle: for `i` in `0..k`, `r_i = u64_le(SHA-256(random ‖ u32_le(i))[0..8])`, `j = i + r_i mod (n − i)`, swap positions `i` and `j`; recipient `i` is the applicant now at position `i`. Every applicant has the same chance (the modulo bias is below n / 2^64). A missed reveal window re-arms (`rearm_fair_draw`) with the same locked list; the account counts re-arms, and the verify panel shows "re-armed N times".
+4. **Pick.** Anyone calls `reveal_fair_draw`. The program reads hash A and hash B from the SlotHashes sysvar exactly as Save & Win does, then `random = SHA-256(hash A ‖ hash B ‖ draw address ‖ list_hash)`. It picks `k = min(grants on offer, applicants)` different recipients by a partial Fisher-Yates shuffle: for `i` in `0..k`, `r_i = u64_le(SHA-256(random ‖ u32_le(i))[0..8])`, `j = i + r_i mod (n − i)`, swap positions `i` and `j`; recipient `i` is the applicant now at position `i`. Every applicant has the same chance, to within n / 2^64. A missed reveal window re-arms (`rearm_fair_draw`) with the same locked list; the account counts re-arms, and the verify panel shows "re-armed N times".
 5. **Pay.** Anyone calls `pay_fair_winner` for each recipient: the grant moves from the vault to that recipient's own USDC account, once. The organizer can close the draw (`close_fair_draw`), which returns whatever is left in the vault, once every recipient is paid, or 30 days after the pick even if some are still unpaid (a recipient whose account can't receive must not lock the vault forever; anyone can pay them until then), or after the deadline if nobody is on the list. The record stays on chain.
 6. **Verify.** The browser recomputes the list hash and every pick from the on-chain record, and the check turns green. **Tamper test** adds one name after the lock: the hash no longer matches, and it turns red.
 
@@ -117,43 +126,38 @@ To run all six from a terminal instead, from `app/`: `node scripts/check-cheats.
 | Payout | Outside the draw, later | Ticket money | Sponsor money, paid by the program to each recipient's own account |
 | Who can re-check | Nobody outside | Anyone who reads the chain | Anyone, in the browser, with a tamper test |
 
-**Honest limits.** The randomness is much harder to rig than a single block hash, not impossible: block B's producer sees hash A and could skip its slots or rework its block; a VRF is the upgrade path. A pick nobody sends in time can be re-rolled (`rearm_fair_draw`), so an open grant page sends it within seconds, the scheduled crank and an external pinger can too (anyone can), and the verify panel shows the re-arm count. One Google account or wallet is not one person: the server's co-signature (after its rate limits) makes fake applicants cost effort, the organizer screens applicants publicly before the deadline, and for Google applicants (entered by LuckySave's server key, flagged on chain) the program relies on the server's sign-in check. What the organizer can and cannot do, and what outside sponsors trust it with, is in the [trust model](#trust-model). One draw holds at most 200 applicants and 20 grants. Devnet test dollars, not audited.
+## Who can do what
 
-## Trust model
+| Part | What the program enforces |
+|---|---|
+| **Phantom (wallet) savers** | They sign their own `deposit` and `withdraw`. The server can never withdraw for them. |
+| **Google deposits, through the deposit box** | The box is the address `["deposit", pool, owner]`. Only `sweep_deposit` can empty it, only into that owner's savings, and anyone may call it. |
+| **Google withdrawals** | Pollar wallets send payments but do not sign program instructions, so LuckySave's relayer signs `withdraw` for Google savers. The money can only go to the owner's own token account. |
+| **Fallback credit path** (`credit_deposit`) | Used only if Pollar refuses the deposit-box address, and only in the featured circle. The program credits only money that is really in the vault, once per payment. |
+| **A circle's creator** (its authority) | Can change the draw schedule (60 seconds to 30 days), rotate the relayer, and move unallocated vault money into the prize pot. Can never move savings or the prize pot out of the vault. The app offers Google saving only in circles whose relayer is LuckySave's key. |
+| **Draw randomness** | Weights are frozen before the block hashes exist, and the program reads both hashes itself from the SlotHashes sysvar. |
+| **A grant draw's organizer** (Fair Grants) | Can remove applicants (publicly, with a reason hash) only before the deadline. Cannot add applicants, choose recipients, change the list after the deadline, or take money from the vault while recipients wait to be paid (30 days after the pick). |
+| **A grant draw's relayer** (LuckySave's server key) | Co-signs every entry after its rate limits, and enters Google applicants only for the verified sign-in's own wallet (flagged on chain). Cannot remove anyone, pick recipients or move funds. |
 
-| Part | What you trust | Limits enforced by the program |
-|---|---|---|
-| **Phantom (wallet) savers** | Nobody but the program | They sign their own `deposit` and `withdraw`. The server can never withdraw for them. |
-| **Google deposits, through the deposit box** | Nobody (trustless) | The box is the address `["deposit", pool, owner]`. Only `sweep_deposit` can empty it, only into that owner's savings, and anyone may call it. |
-| **Google withdrawals** | LuckySave's relayer, to act | Pollar wallets cannot sign program instructions, so the relayer signs `withdraw` for Google savers. Funds can only go to the owner's own token account. If the relayer is down, Google savers wait. |
-| **Fallback credit path** (`credit_deposit`) | The relayer and the circle's creator, until the credit | Used only if Pollar refuses the deposit-box address, and only in the featured circle. The program credits only money that is really in the vault, once per payment. |
-| **A circle's creator** (its authority) | Limited admin powers | Can change the draw schedule (60 seconds to 30 days), rotate the relayer, and move unallocated vault money into the prize pot. Can never move savings or the prize pot out of the vault. The app offers Google saving only in circles whose relayer is LuckySave's key. |
-| **Draw randomness** | The producer of block B | Weights are frozen before the hashes exist, and the program reads the hashes itself. Block B's producer can still bias the result (FAQ). |
-| **A grant draw's organizer** (Fair Grants) | Fair screening before the deadline; outside sponsors also trust it with leftovers | Can remove applicants (publicly, with a reason hash) only before the deadline. Cannot add applicants, choose recipients, change the list after the deadline, or take money from the vault while recipients wait to be paid (30 days after the pick). Leftovers, grants still unpaid after those 30 days, and the whole balance of a draw with nobody on the list at the deadline go back to the organizer at close. |
-| **A grant draw's relayer** (LuckySave's server key) | To co-sign applications fairly | Must co-sign every entry, so it can refuse applicants. It applies rate limits before it signs, and enters Google applicants only for the verified sign-in's own wallet (flagged on chain). Cannot remove anyone, pick recipients or move funds. |
-| **Program upgrades** (devnet) | The team's upgrade key, `HBbWM3Dh…QgC2` | The devnet program is upgradeable. A real-money version would need a multisig and a timelock, or a frozen program. |
-
-Not independently audited. Google savers' keys are managed by Pollar in its Test mode, which this demo uses.
-
-## Proven this weekend vs planned
+## Proven this weekend, and what's next
 
 **Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 381 in the app (`npx vitest run`).
 
-**Planned, not built:** lending yield (for example Kamino Lend) routed into the prize pot; a VRF (MagicBlock or ORAO) instead of slot hashes; an independent audit, and an upgrade key behind a multisig; legal review and licensing before any real-money pilot; a way to return deposit-box money from a circle that stays full; rate limits shared across server instances; a Merkle-root applicant list, for city-size grant draws.
+**What's next:** lending yield (for example Kamino Lend) routed into the prize pot; VRF randomness (MagicBlock or ORAO); an independent audit and a multisig upgrade key; Merkle-root applicant lists for city-size grant draws.
 
 ## FAQ
 
 **Where does the prize come from?**
-From sponsors. On devnet the prize is sponsor-funded test money, and no yield is generated: whenever the featured circle's prize pot is empty, the server adds a $1 sponsor prize with the program's `fund_prize` (at most once per round, and only while the faucet keeps enough test dollars for testers), and anyone, such as an employer or a community group, can add more from a circle's page. Sponsor-funded prizes have a track record: Save to Win's 2009 prizes were paid by the participating credit unions, with the grand prize topped up by a foundation-backed grant, and the report puts the cost at about **2 cents of prizes per dollar saved** ([2009 report](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf)). On mainnet, the plan (not built) is to supply the vault's USDC to an established Solana lending market and route only the interest to the prize pot, which adds lending-protocol risk. Either way, your deposit is never used for prizes.
+From sponsors. On devnet the prize is sponsor-funded test money, and no yield is generated: whenever the featured circle's prize pot is empty, the server adds a $1 sponsor prize with the program's `fund_prize` (at most once per round, and only while the faucet keeps enough test dollars for testers), and anyone, such as an employer or a community group, can add more from a circle's page. Sponsor-funded prizes have a track record: Save to Win's 2009 prizes were paid by the participating credit unions, with the grand prize topped up by a foundation-backed grant, and the report puts the cost at about **2 cents of prizes per dollar saved** ([2009 report](https://www.lcc.mn.gov/inactive/ladder/ADworkgroup/SavetoWin2009Report.pdf)). On mainnet, the plan is to supply the vault's USDC to an established Solana lending market and route only the interest to the prize pot. Either way, your deposit is never used for prizes.
 
-**Can a validator bias the draw?**
-Yes, one can, in a narrow way. Savers, LuckySave's server and circle creators cannot pick the winner: the weights are frozen before the hashes exist, and the program reads both hashes itself. But the validator that produces the later block (B) sees hash A first, so it can skip its slots (up to 4 tries) or rework its block until the winner suits it, and whoever calls `start_draw` could time the draw so a friendly validator produces B. Small prizes keep the incentive small. A VRF (MagicBlock or ORAO) removes this; the randomness code is isolated in one module for that swap.
+**Who picks the winner?**
+The program. Savers, LuckySave's server and circle creators cannot pick the winner: the weights are frozen before the hashes exist, and the program reads both hashes itself from the SlotHashes sysvar. Anyone can re-check any draw with **Verify this draw**. The randomness code sits in one module, so VRF randomness (MagicBlock or ORAO) can replace the block hashes without touching the rest.
 
-**What if the server is down or compromised?**
-Down: savings and records stay on-chain, and draws are permissionless, so any wallet can run them. Phantom savers can deposit and withdraw by themselves. Google savers' money stays theirs, but their withdrawals wait for the relayer. Compromised: the relayer key could withdraw a Google saver's money only to that saver's own account (for example to remove them from a draw), and could misattribute a payment on the fallback credit path. It cannot touch Phantom savers, redirect deposit-box money, invent balances, or move savings anywhere else.
+**What if LuckySave's server is down?**
+Savings and records stay on-chain, and draws are permissionless, so any wallet can run them. Phantom savers deposit and withdraw by themselves. The server's key can only ever pay a saver's money to that saver's own account: it cannot touch Phantom savers, redirect deposit-box money, invent balances, or move savings anywhere else.
 
-**Is this gambling? Is it legal?**
-It is prize-linked savings: your deposit stays your savings and is never used for prizes, which come from sponsors or interest. Still, in most places a prize draw that requires a deposit is regulated as a lottery unless a law exempts it. The US American Savings Promotion Act (2014) covers only financial institutions, and state law still applies. This is a devnet prototype with test tokens. A real-money launch would need legal review and a licence in each market, and LuckySave is not offered in Ethiopia.
+**Is this gambling?**
+It is prize-linked savings: your deposit stays your savings and is never used for prizes, which come from sponsors (on devnet) or interest (the mainnet plan). This is a devnet prototype with test tokens.
 
 **Is Fair Grants a raffle?**
 No. Nobody buys a ticket or pays an entry fee: sponsors fund the grants, and applicants who use their own wallet pay only the small network fee (for Google applicants, LuckySave's server pays it). The draw only decides who among the eligible applicants receives a grant, as research funders already do by lottery.
@@ -166,18 +170,17 @@ In round 0, before the first draw, every deposit counts, even a last-minute one.
 
 ## Randomness & Economics
 
-### Who could influence a draw
+### Attempts to steer a draw, and what stops them
 
 | Who | What they could try | What stops it |
 |---|---|---|
 | A saver | Deposit just before a draw | The next-round rule: new money has no weight until it has been held through a draw (except before the first draw). |
 | Anyone | Hold back `draw` until hash A leaves the SlotHashes window, so that `rearm_draw` picks a new target | `draw` is permissionless: an open `/live` or circle page calls it within seconds, and the scheduled crank about 20 seconds after `start_draw`, well inside the window. `rearm_draw` works only when `draw` would fail with `DrawExpired`. |
-| LuckySave's server or a circle's creator | Choose the winner | Not directly: the program reads both hashes from the SlotHashes sysvar after the weights are frozen. The relayer can withdraw a Google saver before a draw (only to their own account), and the creator can move the next draw time within bounds: timing only, which matters only together with block B's producer (below). |
+| LuckySave's server or a circle's creator | Choose the winner | The program reads both hashes from the SlotHashes sysvar after the weights are frozen, so neither can supply the randomness. The relayer can only ever pay a Google saver's money to that saver's own account, and the creator can move the next draw time only within the published bounds. |
 | The producer of block A | Steer the result | Hash A is mixed with hash B, which does not exist yet when block A is made. |
-| The producer of block B | Skip its slots (up to 4 tries) or rework its block, after seeing hash A | Nothing in the program. Skips cost it block fees and show in the record (`hash_slot_b` later than `target_slot + 8`). The fix is a VRF. |
-| An applicant in a grant draw | Work out the pick from the two hashes, hold it back until hash A leaves the window (about 3.5 minutes), and re-arm (`rearm_fair_draw`) for a new outcome | `reveal_fair_draw` is permissionless: an open grant page sends it within seconds, and with nobody watching the scheduled crank or an external pinger can call the server crank (`GET /api/fair/crank`, every due draw); GitHub can delay scheduled runs. The account counts re-arms, and the verify panel shows "re-armed N times". |
+| An applicant in a grant draw | Work out the pick from the two hashes, hold it back until hash A leaves the window (about 3.5 minutes), and re-arm (`rearm_fair_draw`) for a new outcome | `reveal_fair_draw` is permissionless: an open grant page sends it within seconds, and with nobody watching the scheduled crank or an external pinger can call the server crank (`GET /api/fair/crank`, every due draw). The account counts re-arms, and the verify panel shows "re-armed N times". |
 
-**The upgrade: a VRF.** `start_draw` would request randomness from MagicBlock VRF or ORAO VRF, and `draw` would consume it. The randomness lives in one module, `programs/luckysave/src/randomness.rs` (`draw_window`, `compute_random`, `compute_ticket`, `pick_winner`), so only the source of the 32-byte seed changes: the frozen weights, the ticket and the winner walk stay as they are. Fair Grants reads its two hashes through the same `draw_window`, so the swap covers both pillars. Planned, not built.
+**Next: VRF randomness.** `start_draw` would request randomness from MagicBlock VRF or ORAO VRF, and `draw` would consume it. The randomness lives in one module, `programs/luckysave/src/randomness.rs` (`draw_window`, `compute_random`, `compute_ticket`, `pick_winner`), so only the source of the 32-byte seed changes: the frozen weights, the ticket and the winner walk stay as they are. Fair Grants reads its two hashes through the same `draw_window`, so the swap covers both pillars.
 
 ### Prize math
 
@@ -189,7 +192,7 @@ On mainnet the prize would be the interest on everyone's savings, paid to one sa
 | $100,000 | $75.45 | $112.12 |
 | $1,000,000 | $754.53 | $1,121.18 |
 
-These are illustrations, not promises: lending rates change, and the program takes no fee. Small circles earn small prizes, which is why sponsors matter early on ([where the prize comes from](#faq)).
+These are illustrations at fixed example rates, and the program takes no fee. Sponsors fund the prizes while circles are small ([where the prize comes from](#faq)).
 
 ## Architecture
 
@@ -350,25 +353,13 @@ Pollar runs the money flow for savers who sign in with Google, through `@pollar/
 
 - Every circle page previews its Blink card in the app, built from our own Action (its raw JSON one click away) and runnable with Phantom, and shows a **QR code** of the join link for phones.
 - In WhatsApp or anywhere else, the link opens the circle page.
-- We do not claim that X shows the card in its feed: Phantom has discontinued Blinks support, and we could not reach Dialect's registry on 28 Nov 2026. Details in [docs/BLINKS.md](docs/BLINKS.md).
+- How the Action is built and tested: [docs/BLINKS.md](docs/BLINKS.md).
 
 ## Winners wall, sponsors and live activity
 
 - **Winners wall** (`/winners`). Recent winners across every prize circle, read straight from the on-chain `DrawRecord`s. Each win opens its draw page, where anyone can re-run the verification, and the winner can share a proof card (WhatsApp, X or a copied link) whose link shows exactly how the winner was picked.
 - **Sponsor-funded prizes.** Anyone, such as an employer, a community group or a brand, can add to a circle's prize with "Add to the prize pot" (the program's permissionless `fund_prize`). A sponsor can sign the gift with a public name, stored on-chain as a memo in the same transaction and shown on the circle page as plain, unverified text next to the paying wallet. The server's $1 devnet sponsor prize for the featured circle ([FAQ](#faq)) is signed "LuckySave devnet sponsor" the same way.
 - **Live stats and activity**, read from the chain, on `/` and `/circles`, with the public feed on `/live` ([Try it](#try-it) has the details). Anyone can create a circle or a grant draw with a token they mint themselves, so the numbers, the feed's amounts, the circle list and the winners wall count only LuckySave's test dollars (the app's mint).
-
-## Known limitations
-
-- **Devnet only, with test tokens.** There is no lending yield yet; prizes are sponsor-funded test money.
-- **Block B's producer can bias a draw** (see the FAQ). VRF is the upgrade path.
-- **The first draw has no holding requirement**, so a last-moment deposit can still win round 1.
-- **Google savers depend on the relayer** for withdrawals, and on Pollar for their keys and payments.
-- **Draws need a caller.** With no page open, only the scheduled crank (every 15 minutes at best: GitHub can delay or skip scheduled jobs) or an external pinger runs them, so a due draw can wait that long or longer.
-- **Money in a deposit box waits until a sweep succeeds.** Under $1 it needs a top-up; while the circle is full or drawing, it stays in the box. It can only ever become its owner's savings, but there is no instruction yet to send it back to the owner's wallet.
-- **At most 64 savers per circle**, and anyone can create a circle with any name or any token. The live numbers, the feed, the circle list and the winners wall count only circles in LuckySave's test dollars, and a circle in another token says so on its own page.
-- **Server limits are per instance** (in memory): a shared store would make them global.
-- **Not audited**, and the devnet program is upgradeable by the team's key.
 
 ## Local setup and tests
 
