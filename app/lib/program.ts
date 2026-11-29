@@ -18,6 +18,7 @@ import {
   type Transaction,
   type TransactionInstruction,
   type VersionedTransaction,
+  type VersionedTransactionResponse,
 } from "@solana/web3.js";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import bs58 from "bs58";
@@ -455,6 +456,38 @@ export function matchTransactions<T extends { transaction: { signatures: readonl
   });
 }
 
+/**
+ * Fetch transactions one at a time, a few in parallel, with short retries.
+ * `connection.getTransactions` sends a single JSON-RPC batch, and the public
+ * devnet RPC refuses batches with 429; single requests get through. The result
+ * keeps the input order, with null for anything that could not be loaded, so a
+ * busy RPC shortens the list instead of failing it.
+ */
+export async function getTransactionsGently(
+  connection: Connection,
+  signatures: readonly string[],
+  concurrency = 3,
+  retries = 2,
+): Promise<(VersionedTransactionResponse | null)[]> {
+  const out: (VersionedTransactionResponse | null)[] = signatures.map(() => null);
+  let next = 0;
+  const worker = async () => {
+    while (next < signatures.length) {
+      const i = next++;
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+          out[i] = await connection.getTransaction(signatures[i], { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+          break;
+        } catch {
+          if (attempt < retries) await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, signatures.length) }, worker));
+  return out;
+}
+
 /** Recent activity of one circle, newest first, decoded from the program's events in transaction logs. */
 export async function fetchActivity(
   connection: Connection,
@@ -464,7 +497,7 @@ export async function fetchActivity(
   const sigs = await connection.getSignaturesForAddress(pool, { limit }, "confirmed");
   const ok = sigs.filter((s) => !s.err).map((s) => s.signature);
   if (ok.length === 0) return [];
-  const txs = await connection.getTransactions(ok, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+  const txs = await getTransactionsGently(connection, ok);
   const parser = new EventParser(PROGRAM_ID, getProgram(connection).coder);
   const items: ActivityItem[] = [];
   for (const { signature, tx } of matchTransactions(ok, txs)) {
@@ -509,7 +542,7 @@ export async function fetchSaverActivity(
   }
   if (sigs.length === 0) return [];
   const picked = sigs.slice(0, limit).map((s) => s.signature);
-  const txs = await connection.getTransactions(picked, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+  const txs = await getTransactionsGently(connection, picked);
   const parser = new EventParser(PROGRAM_ID, getProgram(connection).coder);
   const me = owner.toBase58();
   const items: ActivityItem[] = [];

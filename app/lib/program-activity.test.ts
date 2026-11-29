@@ -7,7 +7,7 @@ import {
   type VersionedTransactionResponse,
 } from "@solana/web3.js";
 import { describe, expect, it, vi } from "vitest";
-import { depositBoxFor, fetchActivity, fetchSaverActivity, IDL, matchTransactions, PROGRAM_ID } from "./program";
+import { depositBoxFor, fetchActivity, fetchSaverActivity, getTransactionsGently, IDL, matchTransactions, PROGRAM_ID } from "./program";
 
 // No network access: every RPC method used below is stubbed.
 
@@ -65,8 +65,29 @@ function stubConnection(signatures: (address: PublicKey) => ConfirmedSignatureIn
   const connection = new Connection("http://127.0.0.1:8899");
   vi.spyOn(connection, "getSignaturesForAddress").mockImplementation(async (address) => signatures(address));
   vi.spyOn(connection, "getTransactions").mockResolvedValue(SHUFFLED);
+  // The loaders fetch one transaction at a time (the public RPC refuses batches with 429).
+  vi.spyOn(connection, "getTransaction").mockImplementation(
+    async (signature: string) => SHUFFLED.find((t) => t.transaction.signatures[0] === signature) ?? null,
+  );
   return connection;
 }
+
+describe("getTransactionsGently", () => {
+  it("keeps the input order, retries a rate-limited request, and leaves a lost one as null", async () => {
+    const connection = new Connection("http://127.0.0.1:8899");
+    const calls: Record<string, number> = {};
+    vi.spyOn(connection, "getTransaction").mockImplementation(async (signature: string) => {
+      calls[signature] = (calls[signature] ?? 0) + 1;
+      if (signature === "sig-mid" && calls[signature] === 1) throw new Error("429 Too Many Requests");
+      if (signature === "sig-lost") throw new Error("429 Too Many Requests");
+      return SHUFFLED.find((t) => t.transaction.signatures[0] === signature) ?? null;
+    });
+    const txs = await getTransactionsGently(connection, ["sig-new", "sig-mid", "sig-lost", "sig-old"], 2, 1);
+    expect(txs.map((t) => t?.blockTime ?? null)).toEqual([300, 200, null, 100]);
+    expect(calls["sig-mid"]).toBe(2);
+    expect(calls["sig-lost"]).toBe(2);
+  });
+});
 
 describe("matchTransactions", () => {
   it("pairs each signature with its own transaction, whatever order the RPC answered in", () => {

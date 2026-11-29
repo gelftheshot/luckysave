@@ -41,7 +41,7 @@
 | **Open source** | [MIT license](LICENSE). |
 | **Pollar core to the flow** (Pollar track) | [How Pollar is integrated](#how-pollar-is-integrated): Google sign-in creates the wallet, gasless `sendPayment` pays into the saver's deposit box, and the server checks Pollar access tokens ([`app/lib/server/pollar.ts`](app/lib/server/pollar.ts)) before it acts for a saver. |
 
-**Judging signals:** product clarity in [Try it](#try-it) and [How the draw works](#how-the-draw-works); real-world impact in [Why it matters](#why-it-matters) and [Fair Grants](#pillar-2-fair-grants); demo quality in the video and [Try to cheat](#try-to-cheat); deployment above and in [`docs/PROOF.md`](docs/PROOF.md); repo quality in [Local setup and tests](#local-setup-and-tests) (89 Rust tests, `cargo test`; 380 app tests, `npx vitest run`) and [the tested guarantees](#what-the-program-guarantees-and-the-tests-that-check-it); Solana and SDK depth in [On-chain design](#on-chain-design), [How Pollar is integrated](#how-pollar-is-integrated) and [Prize Circles and Blinks](#prize-circles-and-blinks); eligibility here and in [Built during the hackathon](#built-during-the-hackathon).
+**Judging signals:** product clarity in [Try it](#try-it) and [How the draw works](#how-the-draw-works); real-world impact in [Why it matters](#why-it-matters) and [Fair Grants](#pillar-2-fair-grants); demo quality in the video and [Try to cheat](#try-to-cheat); deployment above and in [`docs/PROOF.md`](docs/PROOF.md); repo quality in [Local setup and tests](#local-setup-and-tests) (89 Rust tests, `cargo test`; 381 app tests, `npx vitest run`) and [the tested guarantees](#what-the-program-guarantees-and-the-tests-that-check-it); Solana and SDK depth in [On-chain design](#on-chain-design), [How Pollar is integrated](#how-pollar-is-integrated) and [Prize Circles and Blinks](#prize-circles-and-blinks); eligibility here and in [Built during the hackathon](#built-during-the-hackathon).
 
 ## Why it matters
 
@@ -137,7 +137,7 @@ Not independently audited. Google savers' keys are managed by Pollar in its Test
 
 ## Proven this weekend vs planned
 
-**Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 380 in the app (`npx vitest run`).
+**Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 381 in the app (`npx vitest run`).
 
 **Planned, not built:** lending yield (for example Kamino Lend) routed into the prize pot; a VRF (MagicBlock or ORAO) instead of slot hashes; an independent audit, and an upgrade key behind a multisig; legal review and licensing before any real-money pilot; a way to return deposit-box money from a circle that stays full; rate limits shared across server instances; a Merkle-root applicant list, for city-size grant draws.
 
@@ -387,7 +387,7 @@ cd app
 npm install
 cp .env.example .env.local   # leave NEXT_PUBLIC_PROGRAM_ID and NEXT_PUBLIC_POOL_ID empty for demo mode
 npm run dev                  # http://localhost:3000
-npx vitest run               # 380 tests: verifiers, program client, server routes, Blinks, winners, sponsors, attacks
+npx vitest run               # 381 tests: verifiers, program client, server routes, Blinks, winners, sponsors, attacks
 npm run lint && npx tsc --noEmit && npm run build
 ```
 
