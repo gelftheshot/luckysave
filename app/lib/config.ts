@@ -1,14 +1,26 @@
 import { PublicKey } from "@solana/web3.js";
 import { DEFAULT_PROGRAM_ID, DEFAULT_RPC_URL, DEVNET_USDC_MINT } from "./constants";
 
+/**
+ * A setting as it may be typed into a hosting dashboard: surrounding spaces or quotes are dropped, and so is the
+ * variable's own name when the whole `NAME=value` line was pasted as the value.
+ */
+export function settingValue(name: string, raw: string | undefined): string | undefined {
+  let value = raw?.trim();
+  if (!value) return undefined;
+  if (value.startsWith(`${name}=`)) value = value.slice(name.length + 1).trim();
+  if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0])) value = value.slice(1, -1).trim();
+  return value || undefined;
+}
+
 // NEXT_PUBLIC_* values must be read with literal property access so Next.js
 // can inline them into the client bundle.
 const RAW = {
-  rpcUrl: process.env.NEXT_PUBLIC_RPC_URL,
-  programId: process.env.NEXT_PUBLIC_PROGRAM_ID,
-  poolId: process.env.NEXT_PUBLIC_POOL_ID,
-  usdcMint: process.env.NEXT_PUBLIC_USDC_MINT,
-  pollarKey: process.env.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY,
+  rpcUrl: settingValue("NEXT_PUBLIC_RPC_URL", process.env.NEXT_PUBLIC_RPC_URL),
+  programId: settingValue("NEXT_PUBLIC_PROGRAM_ID", process.env.NEXT_PUBLIC_PROGRAM_ID),
+  poolId: settingValue("NEXT_PUBLIC_POOL_ID", process.env.NEXT_PUBLIC_POOL_ID),
+  usdcMint: settingValue("NEXT_PUBLIC_USDC_MINT", process.env.NEXT_PUBLIC_USDC_MINT),
+  pollarKey: settingValue("NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY", process.env.NEXT_PUBLIC_POLLAR_PUBLISHABLE_KEY),
 };
 
 function validPubkey(value: string | undefined): string | null {
