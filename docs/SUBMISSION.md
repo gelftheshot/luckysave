@@ -1,24 +1,36 @@
 # LuckySave: submission text
 
-**Project name:** LuckySave
+Copy each field into the Dev3pack form as written. The names and numbers match the [README](../README.md).
 
-## One-liner (116 characters)
+## Form fields
 
-Prize-linked USDC savings and fair grant draws on Solana: Google sign-in, and every draw verifiable in your browser.
+| Field | Value |
+|---|---|
+| Project name | LuckySave |
+| Tagline (58 characters) | Save USDC on Solana, win prizes in draws anyone can verify |
+| One-liner (116 characters) | Prize-linked USDC savings and fair grant draws on Solana: Google sign-in, and every draw verifiable in your browser. |
+| Contract address (program ID, Solana devnet) | `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ` |
+| Hub | Addis Ababa |
+| Live link | https://luckysave-lovat.vercel.app |
+| Repo | https://github.com/gelftheshot/luckysave |
+| Video | {{VIDEO_URL}} |
 
-## Description (291 words)
+## Category and tracks
 
-**Problem.** Regulated lotteries and sports betting sold at least $441 billion in fiscal 2024. Prize-linked savings keeps the thrill without spending the stake: over 22 million people hold UK Premium Bonds. Grants and visas are also handed out by lotteries that applicants cannot check: the US voided its DV-2012 visa lottery after a coding error picked 98% of selectees from the first two days.
+- **Main track** (automatic): an Anchor program deployed on devnet that the app's core flow calls for every save, withdrawal, draw and grant.
+- **Pollar:** Google saving runs on Pollar: its sign-in creates the saver's Solana wallet, and its gasless `sendPayment` funds every Google deposit.
+- **DeFi** (optional, a weaker fit): it is an on-chain savings protocol in PoolTogether's category (USDC held in program vaults, permissionless draws, prizes credited and grants paid by the program), but it has no lending or yield integration yet.
+- **Ethiopia local:** built at the Addis Ababa hub. Fair Grants makes allocation draws checkable by anyone, the kind of public draw Addis Ababa had to annul for its condominium homes. The savings product itself is not offered in Ethiopia.
 
-**Pillar 1: Save & Win.** Sign in with Google, with no wallet app or seed phrase, and save USDC; savers pay no gas (Pollar sponsors it). Your deposit is never used for prizes: sponsors fund them on devnet, and lending interest would on mainnet. Withdraw whenever the circle is open, only to your own account. Compared with PoolTogether, which pioneered the model: Google onboarding, Prize Circles shared as Solana Blinks, per-saver deposit boxes, new money that counts from the next round, and a "Verify this draw" button that recomputes every winner in the browser.
+## Description (289 words)
 
-**Pillar 2: Fair Grants.** A sponsor posts grants and funds them; people apply with Google or a wallet, with no ticket. The program locks the applicant list's hash before any random number exists, picks different recipients from two later block hashes, and pays them USDC. Verify turns green; a tamper test turns red.
+LuckySave is prize-linked savings on Solana: sign in with Google (through Pollar) or Phantom, save devnet USDC, and one saver wins each draw's sponsor-funded prize, verifiable in the browser; deposits are never used for prizes. Regulated lotteries and sports betting sold at least US$441.1 billion in FY2024 (World Lottery Association); LuckySave is for people who spend on chance but don't save regularly.
 
-**Try to cheat.** Without a wallet, anyone can simulate real attacks on the live program (a dust deposit, a redirected withdrawal, an early draw, a fake randomness account) and see each one refused with the program's own error.
+An Anchor program holds each Prize Circle's USDC vault. Wallet savers call `deposit` and `withdraw`; Google savers pay into a per-saver deposit-box PDA that only `sweep_deposit` empties, into their savings. Anyone can call `start_draw` to freeze the weights, then `draw`, which picks the winner from two block hashes read from the SlotHashes sysvar. Circles are shared as Solana Actions (Blinks).
 
-**Honest limits.** The later block's producer could still bias a draw; a VRF is the upgrade path. Devnet test dollars, not audited.
+Fair Grants reuses the draw: sponsors fund grants and people apply with Google or a wallet, with no ticket or entry fee. After the deadline the program locks the applicant list's hash, picks distinct recipients from two later block hashes and pays them USDC; the browser re-checks it, with a tamper test.
 
-**Built this weekend:** one Anchor program for both pillars (80+ tests) and a Next.js app (300+ tests), live on devnet.
+Live on devnet (program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`): Phantom or Google sign-in, USDC transfers, and each transaction's signature and Confirmed status in the app; proof transactions are in docs/PROOF.md, and Try to cheat simulates six real attacks on the live program, each refused. Pollar is core: its Google sign-in creates the saver's wallet, its gasless `sendPayment` funds each Google deposit, and our server checks its access tokens before acting. Limits: the later block's producer could still bias a draw (a VRF is the fix), Google withdrawals need our relayer, and it is an unaudited devnet demo. Built this weekend by a solo builder: one Anchor program for both pillars (89 Rust tests) and a Next.js app (380 tests).
 
 ## How Pollar is integrated
 
@@ -28,15 +40,15 @@ Pollar runs LuckySave's money flow for Google users, through `@pollar/react` and
 
 - Live demo (devnet): https://luckysave-lovat.vercel.app
 - Try to cheat (no wallet needed): https://luckysave-lovat.vercel.app/try-to-cheat
-- Demo video (1:59 or less): {{VIDEO_URL}}
+- Demo video (1:59 or less): {{VIDEO_URL}} (transcript: [VIDEO-TRANSCRIPT.md](VIDEO-TRANSCRIPT.md))
 - Code: https://github.com/gelftheshot/luckysave
 - Program (devnet): [2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ](https://explorer.solana.com/address/2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ?cluster=devnet)
 - Featured circle ("LuckySave Global", id 14404972323098870850): [8Ck6dk8ZtFDYga1WSCo1qr85BUEGoDcFmLxygT18EUdd](https://explorer.solana.com/address/8Ck6dk8ZtFDYga1WSCo1qr85BUEGoDcFmLxygT18EUdd?cluster=devnet)
+- Every devnet transaction behind the claims: [PROOF.md](PROOF.md)
 
 ## Sources for the numbers above
 
 - World Lottery Association, Annual Review 2025 (FY2024): https://publications.world-lotteries.org/annual-reviews/wla-infographics-annual-review-2025
-- NS&I press release, 18 Aug 2026 (over 22 million Premium Bonds holders): https://www.nsandi.com/about-us/press-releases/2026/boost-for-premium-bonds-including-around-308k-extra-tax-free-prizes-plus-improved-rates-four-other-nsi-savings-products
-- IEEE Spectrum on the voided DV-2012 visa lottery (98% of selectees from the first two days of registration): https://spectrum.ieee.org/us-state-department-diversity-lottery-fiasco-root-causes-explained
+- Addis Fortune on the annulled Addis Ababa condominium lottery: https://addisfortune.news/city-admin-annuls-condominium-lottery-draw
 
 The full fact sheet, with caveats, is in [STORY.md](STORY.md); the Fair Grants evidence is in the README's "Pillar 2: Fair Grants".

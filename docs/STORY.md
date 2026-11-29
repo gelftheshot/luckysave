@@ -20,7 +20,7 @@ We are building LuckySave in Addis Ababa. It is not offered in Ethiopia, and a m
 
 Other projects have already put prize-linked savings on a blockchain:
 
-- **PoolTogether** (Ethereum, first release June 2019) is the best-known crypto "no-loss" prize savings protocol. Deposits earn yield that funds the prizes, savers can withdraw their full deposit, and Chainlink VRF picks the winners. ([Decrypt](https://decrypt.co/7599/new-crypto-lottery-impossible-lose), [Chainlink case study](https://chain.link/case-studies/pooltogether))
+- **PoolTogether** (Ethereum, first release June 2019) is the best-known crypto "no-loss" prize savings protocol. Deposits earn yield that funds the prizes, savers can withdraw their full deposit, and Chainlink VRF picks the winners. ([Decrypt](https://decrypt.co/7599/new-crypto-lottery-impossible-lose), [Decrypt, June 2019](https://decrypt.co/7599/new-crypto-lottery-impossible-lose))
 - **PoolTogether's legal test.** Kent v. PoolTogether (E.D.N.Y., filed 2021) claimed it was an illegal lottery. Judge Frederic Block dismissed the case in June 2023 for lack of standing and did not rule on whether it is a lottery. ([The Block](https://www.theblock.co/post/233633/judge-dismisses-lawsuit-claiming-defi-protocol-operated-illegal-lottery))
 - **Tramplin** (Solana) is "a non-custodial premium staking platform with verifiable and random rewards distribution". It turns SOL staking rewards into prizes, and it was one of 10 Grand Prize winners ($10,000 each plus Solana dApp Store placement) in Solana Mobile's MONOLITH hackathon in 2026. ([Solana Mobile](https://solanamobile.com/blog/solana-mobile-monolith-hackathon-winners-announced))
 

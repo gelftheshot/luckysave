@@ -1,5 +1,8 @@
 # LuckySave demo video script
 
+> **The final narration is in [`docs/VIDEO-TRANSCRIPT.md`](VIDEO-TRANSCRIPT.md)**, exactly as spoken in the video (rewritten on 29 Nov so the spoken words name the real on-chain pieces). This file is the original shot plan and checklist.
+
+
 - **Length:** 1:59 at most, measured on the exported file. Pollar's limit is 2:00 and the main track's is under 3:00, so one video covers both.
 - **Voiceover:** 261 words, about 1:44 of speech at 150 words per minute. Every shot keeps at least 0.8 seconds spare for the draw reveal, the holds and the end card.
 - **Export with burned-in subtitles** (open captions in the video file itself, not only an .srt): many judges watch muted.
@@ -12,7 +15,7 @@
 
 | Time | Shot (on screen) | Voiceover (exact words) |
 |---|---|---|
-| 0:00–0:11 | **Isn't this PoolTogether?** Title card over the landing page. Five lines appear one by one: **Google sign-in: no wallet app, seed phrase or gas (Pollar)** · **Prize Circles shared as Blinks** · **Verify every draw in your browser** · **New money counts from the next round** · **Per-saver deposit boxes**. Caption: *PoolTogether pioneered no-loss prize savings on Ethereum in 2019 and supports USDC too. Sources: Chainlink case study; PoolTogether docs.* | Isn't this PoolTogether? They pioneered it. We add Google sign-in with no wallet or gas, circles shared as Blinks, and draws anyone can verify. |
+| 0:00–0:11 | **Isn't this PoolTogether?** Title card over the landing page. Five lines appear one by one: **Google sign-in: no wallet app, seed phrase or gas (Pollar)** · **Prize Circles shared as Blinks** · **Verify every draw in your browser** · **New money counts from the next round** · **Per-saver deposit boxes**. Caption: *PoolTogether pioneered no-loss prize savings on Ethereum in 2019 and supports USDC too. Sources: Decrypt, June 2019; PoolTogether docs.* | Isn't this PoolTogether? They pioneered it. We add Google sign-in with no wallet or gas, circles shared as Blinks, and draws anyone can verify. |
 | 0:11–0:19 | **Why.** Dark card; a number counts up to **$441.1 billion**. Caption: *Regulated lottery and sports betting sales, FY2024. Source: World Lottery Association, Annual Review 2025.* Cut to the landing page at about 0:17. | Lotteries and betting sold over four hundred forty billion dollars in twenty twenty-four. Could that thrill build savings? |
 | 0:19–0:33 | **Google sign-in, test dollars, save.** **Continue with Google**, the account chooser (email blurred), the dashboard. **Get test dollars** ($2 arrive), then **$2** and **Save**: *Opening your deposit box (first time only)…*, *Sending to your deposit box (the fee is on Pollar)…*, *Adding it to your savings…*, then **$2.00**. Label the waits *(sped up)*. Caption: *No wallet app · no seed phrase · savers pay no gas (Pollar sponsors it).* | I sign in with Google, get two test dollars and save them. Pollar pays the fee. The money lands in my own deposit box, which the program can only move into my savings. |
 | 0:33–0:40 | **Your chance.** The balance card: *Your chance* reads **Counts from draw #N** for the new money. Caption: *Your chance = your share of the money held since the last draw.* | New money counts from the next round, so a last-minute deposit can't buy the prize. |
@@ -72,7 +75,7 @@ Cut these first; the captions carry the same information. Never cut the 0:00 ans
 - [ ] Never show `.env.local`, Pollar dashboard keys, the relayer key or a personal email. Blur the Google account chooser.
 - [ ] Keep a small caption on screen throughout: *Solana devnet · test dollars*.
 - [ ] Label any cut or speed-up of waiting time *(sped up)*, and any earlier recording *recorded earlier (devnet)*.
-- [ ] Put a source caption on every number: 0:00 (PoolTogether since 2019: Chainlink case study; PoolTogether docs) and 0:11 (World Lottery Association, Annual Review 2025, FY2024). All are linked in docs/STORY.md.
+- [ ] Put a source caption on every number: 0:00 (PoolTogether since 2019: Decrypt, June 2019; PoolTogether docs) and 0:11 (World Lottery Association, Annual Review 2025, FY2024). All are linked in docs/STORY.md.
 
 ### Voice
 
