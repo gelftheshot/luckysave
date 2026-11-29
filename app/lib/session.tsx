@@ -85,8 +85,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const wantsPhantom = useRef(false);
 
   const phantom = wallets.find((w) => w.adapter.name === PhantomWalletName);
+  // The server cannot see the extension, so the hydration render must not either: React then keeps the server HTML
+  // and re-renders with the real answer right after, instead of reporting a mismatch ("Get Phantom" vs "Use Phantom").
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const phantomInstalled =
-    phantom?.readyState === WalletReadyState.Installed || phantom?.readyState === WalletReadyState.Loadable;
+    hydrated && (phantom?.readyState === WalletReadyState.Installed || phantom?.readyState === WalletReadyState.Loadable);
   const phone = useSyncExternalStore(subscribeNothing, isPhoneBrowser, () => false);
   const phantomViaApp = !phantomInstalled && phone;
 
