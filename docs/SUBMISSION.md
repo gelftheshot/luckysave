@@ -33,7 +33,7 @@ Copy each field into the Dev3pack form as written. The names and numbers match t
 
 Fair Grants reuses the draw: sponsors fund grants and people apply with Google or a wallet, with no ticket or entry fee. After the deadline the program locks the applicant list's hash, picks distinct recipients from two later block hashes and pays them USDC; the browser re-checks it, with a tamper test.
 
-**Proof.** Live on devnet (program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`): Phantom or Google sign-in, USDC transfers, and each transaction's signature and Confirmed status in the app. Proof transactions are in docs/PROOF.md, and Try to cheat simulates six real attacks on the live program, each refused. Pollar is core: its Google sign-in creates the saver's wallet, its gasless `sendPayment` funds each Google deposit, and our server checks its access tokens before acting. Built this weekend by a solo builder: one Anchor program for both pillars (89 Rust tests) and a Next.js app (382 tests).
+**Proof.** Live on devnet (program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`): Phantom or Google sign-in, USDC transfers, and each transaction's signature and Confirmed status in the app. Proof transactions are in docs/PROOF.md, and Try to cheat simulates six real attacks on the live program, each refused. Pollar is core: its Google sign-in creates the saver's wallet, its gasless `sendPayment` funds each Google deposit, and our server checks its access tokens before acting. Built this weekend by a solo builder: one Anchor program for both pillars (89 Rust tests) and a Next.js app (383 tests).
 
 ## How Pollar is integrated
 

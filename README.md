@@ -48,7 +48,7 @@
 | **Pollar core to the flow** (Pollar track) | [How Pollar is integrated](#how-pollar-is-integrated): Google sign-in creates the wallet, gasless `sendPayment` pays into the saver's deposit box, and the server checks Pollar access tokens ([`app/lib/server/pollar.ts`](app/lib/server/pollar.ts)) before it acts for a saver. |
 | **ElevenLabs speech** (ElevenLabs track) | The home page reads LuckySave out loud in English, Spanish, Portuguese, French and Hindi, with a transcript ([`app/components/VoiceExplainer.tsx`](app/components/VoiceExplainer.tsx)). The recordings are made with the ElevenLabs text-to-speech API (`eleven_multilingual_v2`) by [`app/scripts/generate-voice.mjs`](app/scripts/generate-voice.mjs) from the texts in [`app/lib/voice-explainers.json`](app/lib/voice-explainers.json). The demo video's narration is ElevenLabs too. |
 
-**Judging signals:** product clarity in [Try it](#try-it) and [How the draw works](#how-the-draw-works); real-world impact in [Why it matters](#why-it-matters) and [Fair Grants](#pillar-2-fair-grants); demo quality in the video and [Try to cheat](#try-to-cheat); deployment above and in [`docs/PROOF.md`](docs/PROOF.md); repo quality in [Local setup and tests](#local-setup-and-tests) (89 Rust tests, `cargo test`; 382 app tests, `npx vitest run`) and [the tested guarantees](#what-the-program-guarantees-and-the-tests-that-check-it); Solana and SDK depth in [On-chain design](#on-chain-design), [How Pollar is integrated](#how-pollar-is-integrated) and [Prize Circles and Blinks](#prize-circles-and-blinks); eligibility here and in [Built during the hackathon](#built-during-the-hackathon).
+**Judging signals:** product clarity in [Try it](#try-it) and [How the draw works](#how-the-draw-works); real-world impact in [Why it matters](#why-it-matters) and [Fair Grants](#pillar-2-fair-grants); demo quality in the video and [Try to cheat](#try-to-cheat); deployment above and in [`docs/PROOF.md`](docs/PROOF.md); repo quality in [Local setup and tests](#local-setup-and-tests) (89 Rust tests, `cargo test`; 383 app tests, `npx vitest run`) and [the tested guarantees](#what-the-program-guarantees-and-the-tests-that-check-it); Solana and SDK depth in [On-chain design](#on-chain-design), [How Pollar is integrated](#how-pollar-is-integrated) and [Prize Circles and Blinks](#prize-circles-and-blinks); eligibility here and in [Built during the hackathon](#built-during-the-hackathon).
 
 ## Why it matters
 
@@ -142,7 +142,7 @@ To run all six from a terminal instead, from `app/`: `node scripts/check-cheats.
 
 ## Proven this weekend, and what's next
 
-**Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 382 in the app (`npx vitest run`).
+**Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 383 in the app (`npx vitest run`).
 
 **What's next:** lending yield (for example Kamino Lend) routed into the prize pot; VRF randomness (MagicBlock or ORAO); an independent audit and a multisig upgrade key; Merkle-root applicant lists for city-size grant draws.
 
@@ -379,7 +379,7 @@ cd app
 npm install
 cp .env.example .env.local   # leave NEXT_PUBLIC_PROGRAM_ID and NEXT_PUBLIC_POOL_ID empty for demo mode
 npm run dev                  # http://localhost:3000
-npx vitest run               # 382 tests: verifiers, program client, server routes, Blinks, winners, sponsors, attacks
+npx vitest run               # 383 tests: verifiers, program client, server routes, Blinks, winners, sponsors, attacks
 npm run lint && npx tsc --noEmit && npm run build
 ```
 
