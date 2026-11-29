@@ -7,6 +7,7 @@ import { PoolStats } from "@/components/PoolStats";
 import { SavingsCalculator } from "@/components/SavingsCalculator";
 import { SignInButtons } from "@/components/SignInButtons";
 import { StatsStrip } from "@/components/StatsStrip";
+import { VoiceExplainer } from "@/components/VoiceExplainer";
 import { cx } from "@/components/ui";
 import { RecentWinners } from "@/components/WinnersWall";
 import heroSavers from "@/public/images/hero-savers.png";
@@ -171,6 +172,7 @@ export default function Home() {
             </Link>
             .
           </p>
+          <VoiceExplainer />
         </div>
         <div>
           <Image

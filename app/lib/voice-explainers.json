@@ -1,0 +1,31 @@
+{
+  "voice": "Eric (ElevenLabs premade voice)",
+  "model": "eleven_multilingual_v2",
+  "explainers": [
+    {
+      "lang": "en",
+      "label": "English",
+      "text": "Welcome to LuckySave: chance, used for good. Save test dollars, USDC on Solana, for a chance at a prize. Your deposit is never used for prizes: sponsors fund them, and your savings can only be withdrawn to your own account. Fair Grants uses the same kind of draw to give out grants, and applying is free. Both lock the list first; then the result comes from Solana block hashes that did not exist yet. Anyone can re-check every draw in the browser."
+    },
+    {
+      "lang": "es",
+      "label": "Español",
+      "text": "Bienvenido a LuckySave: el azar, al servicio del bien. Ahorra dólares de prueba, USDC en Solana, y participa por un premio. Tu depósito nunca se usa para los premios: los financian patrocinadores, y tus ahorros solo se pueden retirar a tu propia cuenta. Fair Grants usa el mismo tipo de sorteo para repartir subvenciones, y solicitarlas es gratis. Los dos bloquean primero la lista; después, el resultado sale de hashes de bloques de Solana que todavía no existían. Cualquiera puede volver a comprobar cada sorteo en el navegador."
+    },
+    {
+      "lang": "pt",
+      "label": "Português",
+      "text": "Bem-vindo ao LuckySave: a sorte, a serviço do bem. Guarde dólares de teste, USDC na Solana, e concorra a um prêmio. Seu depósito nunca é usado nos prêmios: patrocinadores pagam por eles, e suas economias só podem ser sacadas para a sua própria conta. O Fair Grants usa o mesmo tipo de sorteio para distribuir bolsas, e se inscrever é grátis. Os dois travam a lista primeiro; depois, o resultado vem de hashes de blocos da Solana que ainda não existiam. Qualquer pessoa pode conferir cada sorteio no navegador."
+    },
+    {
+      "lang": "fr",
+      "label": "Français",
+      "text": "Bienvenue sur LuckySave : le hasard, au service du bien. Épargnez des dollars de test, de l'USDC sur Solana, et tentez de gagner un prix. Votre dépôt ne sert jamais à payer les prix : ce sont des sponsors qui les financent, et votre épargne ne peut être retirée que vers votre propre compte. Fair Grants utilise le même type de tirage pour attribuer des subventions, et la candidature est gratuite. Les deux verrouillent d'abord la liste ; ensuite, le résultat vient de hashs de blocs Solana qui n'existaient pas encore. Tout le monde peut revérifier chaque tirage dans le navigateur."
+    },
+    {
+      "lang": "hi",
+      "label": "हिन्दी",
+      "text": "LuckySave में आपका स्वागत है: किस्मत, अच्छे काम के लिए। Solana पर टेस्ट डॉलर, यानी USDC, बचाइए और इनाम जीतने का मौका पाइए। आपकी जमा राशि कभी इनाम में इस्तेमाल नहीं होती: इनाम स्पॉन्सर देते हैं, और आपकी बचत सिर्फ़ आपके अपने खाते में ही निकाली जा सकती है। Fair Grants इसी तरह के ड्रॉ से अनुदान बाँटता है, और आवेदन मुफ़्त है। दोनों पहले सूची लॉक करते हैं; फिर नतीजा Solana के ऐसे ब्लॉक हैश से निकलता है जो पहले मौजूद ही नहीं थे। कोई भी ब्राउज़र में हर ड्रॉ की दोबारा जाँच कर सकता है।"
+    }
+  ]
+}
