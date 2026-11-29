@@ -11,7 +11,7 @@ the site's server key.
 
 ## The links used in the README
 
-| Placeholder | Signature | What it is |
+| README row | Signature | What it is |
 |---|---|---|
 | README deposit link | [`9HLWbBAi5sCq9YgYKKLnxFoJ6v8hGL8hdiFjwx5irLHqgkZW9aMNZAXM29GDd5rH1SmAuYTUWCobiFN9pYFVn2Z`](https://explorer.solana.com/tx/9HLWbBAi5sCq9YgYKKLnxFoJ6v8hGL8hdiFjwx5irLHqgkZW9aMNZAXM29GDd5rH1SmAuYTUWCobiFN9pYFVn2Z?cluster=devnet) | The live `POST /api/sweep`: the relayer pays the fee for `sweep_deposit`, which moves $2 from demo-2's deposit box into demo-2's savings (`Deposited`, via = 2) |
 | README draw link | [`5UGa3kH161k7Vp4XNcLweo4nAKbd8jq2qbwa2na5YpFi8Q7CPqouDqPQRiMXAaH5JatWkZnqYMywMobxbaGu9YC7`](https://explorer.solana.com/tx/5UGa3kH161k7Vp4XNcLweo4nAKbd8jq2qbwa2na5YpFi8Q7CPqouDqPQRiMXAaH5JatWkZnqYMywMobxbaGu9YC7?cluster=devnet) | The `draw` that picked the winner of LuckySave Global's draw #1: demo-1 won the $5 prize. Verified at [/draws/1](https://luckysave-lovat.vercel.app/draws/1) |
