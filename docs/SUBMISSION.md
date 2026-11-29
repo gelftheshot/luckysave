@@ -13,7 +13,7 @@ Copy each field into the Dev3pack form as written. The names and numbers match t
 | Hub | Addis Ababa |
 | Live link | https://luckysave-lovat.vercel.app |
 | Repo | https://github.com/gelftheshot/luckysave |
-| Video | {{VIDEO_URL}} |
+| Video | https://youtu.be/s8BqLLFfzzI |
 
 ## Category and tracks
 
@@ -42,7 +42,7 @@ Pollar runs LuckySave's money flow for Google users, through `@pollar/react` and
 
 - Live demo (devnet): https://luckysave-lovat.vercel.app
 - Try to cheat (no wallet needed): https://luckysave-lovat.vercel.app/try-to-cheat
-- Demo video (1:59 or less): {{VIDEO_URL}} (transcript: [VIDEO-TRANSCRIPT.md](VIDEO-TRANSCRIPT.md))
+- Demo video (1:59 or less): https://youtu.be/s8BqLLFfzzI (transcript: [VIDEO-TRANSCRIPT.md](VIDEO-TRANSCRIPT.md))
 - Code: https://github.com/gelftheshot/luckysave
 - Program (devnet): [2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ](https://explorer.solana.com/address/2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ?cluster=devnet)
 - Featured circle ("LuckySave Global", id 14404972323098870850): [8Ck6dk8ZtFDYga1WSCo1qr85BUEGoDcFmLxygT18EUdd](https://explorer.solana.com/address/8Ck6dk8ZtFDYga1WSCo1qr85BUEGoDcFmLxygT18EUdd?cluster=devnet)

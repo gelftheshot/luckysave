@@ -8,7 +8,7 @@
 - **Export with burned-in subtitles** (open captions in the video file itself, not only an .srt) that match the narration exactly: many judges watch muted.
 - **Pacing:** use prepared state (a circle and a grant draw set up before recording), one idea per shot, and hold each piece of evidence (balances, signatures, verdicts, Explorer pages) for 2-3 seconds, not on raw hashes.
 - **Every number shown on screen carries a source caption.**
-- **Values:** live site https://luckysave-lovat.vercel.app, program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`, featured circle "LuckySave Global" `8Ck6dk8ZtFDYga1WSCo1qr85BUEGoDcFmLxygT18EUdd` (id 14404972323098870850, a draw due every 10 minutes), relayer `8bJhUKeM5hR8LbcnbYHpLWK2HR46jAJpE2NgPHRiet68`, devnet USDC `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. Still a placeholder: `{{VIDEO_URL}}`.
+- **Values:** live site https://luckysave-lovat.vercel.app, program `2hEwwLbWGhGA2aGu2MDrrZ5X3joQsdPHKrnC5SAJVAbJ`, featured circle "LuckySave Global" `8Ck6dk8ZtFDYga1WSCo1qr85BUEGoDcFmLxygT18EUdd` (id 14404972323098870850, a draw due every 10 minutes), relayer `8bJhUKeM5hR8LbcnbYHpLWK2HR46jAJpE2NgPHRiet68`, devnet USDC `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. Still a placeholder: `https://youtu.be/s8BqLLFfzzI`.
 
 ## Shot list
 
@@ -88,4 +88,4 @@ Cut these first; the captions and the cards on screen carry the same information
 
 - [ ] **Export with burned-in subtitles** (checked against the exact voiceover above).
 - [ ] Check the **exported file's** duration, not the editor timeline: 1:59 or less.
-- [ ] Upload it (YouTube unlisted, or Loom), open the link while logged out, and paste it into `{{VIDEO_URL}}` in README.md and the submission form.
+- [ ] Upload it (YouTube unlisted, or Loom), open the link while logged out, and paste it into `https://youtu.be/s8BqLLFfzzI` in README.md and the submission form.
