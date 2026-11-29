@@ -142,7 +142,7 @@ To run all six from a terminal instead, from `app/`: `node scripts/check-cheats.
 
 ## Proven this weekend, and what's next
 
-**Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 381 in the app (`npx vitest run`).
+**Proven on devnet this weekend:** the deployed program and the transactions [listed for judges](#for-judges-dev3pack-requirements-and-where-to-check-them), all of them in [`docs/PROOF.md`](docs/PROOF.md); six attacks refused by the live program on [`/try-to-cheat`](https://luckysave-lovat.vercel.app/try-to-cheat); and passing tests: 89 in Rust (`cargo test`) and 382 in the app (`npx vitest run`).
 
 **What's next:** lending yield (for example Kamino Lend) routed into the prize pot; VRF randomness (MagicBlock or ORAO); an independent audit and a multisig upgrade key; Merkle-root applicant lists for city-size grant draws.
 
